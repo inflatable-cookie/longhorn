@@ -1,6 +1,7 @@
 import { isOpaqueId } from "../../core/identifiers.ts";
 import {
   checkWireFields,
+  hasHole,
   readWireRecord,
   signed32,
   unsigned32,
@@ -120,20 +121,18 @@ export function boundedArray(
   maximum: number,
   code: SettingsProtocolValidationCode,
 ): Array<unknown> {
-  const values = array(value);
-  if (values.length > maximum) {
-    incompatible(code, values.length);
+  // Bounds land before work: an oversized list is refused unread.
+  if (Array.isArray(value) && value.length > maximum) {
+    incompatible(code, value.length);
   }
-  return values;
+  return array(value);
 }
 
 export function array(value: unknown): Array<unknown> {
-  if (!Array.isArray(value)) {
+  if (!Array.isArray(value) || hasHole(value)) {
     incompatible("invalid_shape", value);
   }
-  // `forEach` skips a hole. A copy holds `undefined` there, which every item
-  // check refuses.
-  return Array.from(value);
+  return value;
 }
 
 export function record(value: unknown, allowed?: ReadonlyArray<string>): Record<string, unknown> {

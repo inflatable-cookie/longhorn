@@ -39,6 +39,23 @@ function withCodec(codecVersion: number): () => void {
   };
 }
 
+/** A dense list that counts every item read. */
+function guarded(length: number) {
+  let count = 0;
+  const items: Array<unknown> = Array.from({ length }, () => null);
+  for (let index = 0; index < length; index += 1) {
+    Object.defineProperty(items, index, {
+      configurable: true,
+      enumerable: true,
+      get: () => {
+        count += 1;
+        throw new Error("item read");
+      },
+    });
+  }
+  return { items, reads: () => count };
+}
+
 describe("settings payload strictness", () => {
   test("refuses any corrupted member of the registry", () => {
     expectStrict(assertValidSettingsRegistrySnapshot, fixture.registry, options);
@@ -79,6 +96,51 @@ describe("settings payload strictness", () => {
 
     expect(withCodec(2 ** 32 - 1)).not.toThrow();
     expect(withCodec(2 ** 32)).toThrow("incompatible settings protocol: invalid_opaque_value");
+  });
+
+  test("refuses an oversized registry list before reading an item", () => {
+    const lists = [
+      ["modules", "maximumModules"],
+      ["sections", "maximumSections"],
+      ["pages", "maximumPages"],
+      ["renderers", "maximumRenderers"],
+      ["scopes", "maximumScopes"],
+      ["applyUnits", "maximumApplyUnits"],
+      ["capabilities", "maximumCapabilities"],
+      ["composedCapabilities", "maximumCapabilities"],
+    ] as const;
+    for (const [list, limit] of lists) {
+      const value = registry();
+      const oversized = guarded(value.limits[limit] + 1);
+      Object.assign(value, { [list]: oversized.items });
+      expect(() => assertValidSettingsRegistrySnapshot(value)).toThrow(
+        "incompatible settings protocol: invalid_registry",
+      );
+      expect([list, oversized.reads()]).toEqual([list, 0]);
+    }
+    for (const [list, limit] of [
+      ["keywords", "maximumKeywordsPerPage"],
+      ["anchors", "maximumAnchorsPerPage"],
+    ] as const) {
+      const value = registry();
+      const oversized = guarded(value.limits[limit] + 1);
+      Object.assign(value.pages[0]!, { [list]: oversized.items });
+      expect(() => assertValidSettingsRegistrySnapshot(value)).toThrow(
+        "incompatible settings protocol: invalid_registry",
+      );
+      expect([list, oversized.reads()]).toEqual([list, 0]);
+    }
+  });
+
+  test("finds a hole without reading the items around it", () => {
+    const value = registry();
+    const holed = guarded(2);
+    value.modules = holed.items as typeof value.modules;
+    Reflect.deleteProperty(value.modules, 1);
+    expect(() => assertValidSettingsRegistrySnapshot(value)).toThrow(
+      "incompatible settings protocol: invalid_shape",
+    );
+    expect(holed.reads()).toBe(0);
   });
 
   test("admits exactly the identifiers Rust admits", () => {
