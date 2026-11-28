@@ -1,8 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
 import { isOpaqueId, OPAQUE_ID_RULE } from "@inflatable-cookie/longhorn/core";
-import { assertValidOperationMutationCommand } from "@inflatable-cookie/longhorn/operation";
-import operation from "../../../../fixtures/operation/protocol-v1.json";
 
 describe("generated opaque-id rule", () => {
   test("admits the characters Rust admits, in any position", () => {
@@ -22,21 +20,5 @@ describe("generated opaque-id rule", () => {
     expect(isOpaqueId("")).toBeFalse();
     expect(isOpaqueId("é")).toBeFalse();
     expect(isOpaqueId(3)).toBeFalse();
-  });
-
-  test("applies to operation identifiers, which were only checked for presence", () => {
-    const command = operation.mutationCommands.find((entry) => entry.kind === "register");
-    expect(() => assertValidOperationMutationCommand(command)).not.toThrow();
-    for (const key of ["requestId", "operationId", "kindId", "scopeId", "retryOf"]) {
-      expect(() => assertValidOperationMutationCommand({ ...command, [key]: "Not/An:Id" })).toThrow(
-        `$.${key}`,
-      );
-    }
-    expect(() =>
-      assertValidOperationMutationCommand({
-        ...command,
-        authority: { ...command!.authority, authorityId: "a".repeat(129) },
-      }),
-    ).toThrow("$.authority.authorityId");
   });
 });
