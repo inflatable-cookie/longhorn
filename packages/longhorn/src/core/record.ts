@@ -54,6 +54,17 @@ export function wireVariantFields(
   return variants[discriminant] ?? invalidVariant(discriminant);
 }
 
+// JSON writes a hole as `null` and `forEach` skips it. `in` is the test
+// `forEach` skips by, also for a state proxy, and it reads no item.
+export function hasHole(values: ReadonlyArray<unknown>): boolean {
+  for (let index = 0; index < values.length; index += 1) {
+    if (!(index in values)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export function unsignedInteger(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 }

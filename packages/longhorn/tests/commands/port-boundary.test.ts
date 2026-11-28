@@ -5,6 +5,7 @@ import {
   assertValidCommandCatalogue,
   assertValidCommandKeymapCommit,
   assertValidCommandKeymapPreview,
+  COMMAND_MAXIMUM_ARGUMENT_DEPTH,
   CommandClient,
   CommandProtocolValidationError,
 } from "../../src/commands/index.ts";
@@ -55,7 +56,7 @@ function previewOf(override: CommandKeymapOverride): CommandKeymapPreview {
 }
 
 /** Both override variants that carry raw arguments. */
-function overridesWith(raw: unknown): Array<CommandKeymapOverride> {
+function overridesWith(raw: unknown, commandId = "app:open"): Array<CommandKeymapOverride> {
   const payload = {
     platform: "any",
     trigger: {
@@ -63,7 +64,7 @@ function overridesWith(raw: unknown): Array<CommandKeymapOverride> {
       modifiers: { primary: true, control: false, alt: false, shift: false, meta: false },
     },
     contextId: "global",
-    commandId: "app:open",
+    commandId,
     arguments: raw,
   } as const;
   return [
@@ -137,6 +138,33 @@ describe("commands injected-port boundary", () => {
     await expect(client.preview(previewOf(overridesWith(1n)[0]!))).rejects.toBeInstanceOf(
       CommandProtocolValidationError,
     );
+  });
+
+  test("refuses override strings and nesting Rust cannot decode", async () => {
+    const intact = "🎛";
+    const [high, low] = [intact.slice(0, 1), intact.slice(1)];
+    const refused: Array<[string, Array<CommandKeymapOverride>]> = [
+      ["high surrogate", overridesWith(high)],
+      ["low surrogate", overridesWith([low])],
+      ["reversed pair", overridesWith({ value: `${low}${high}` })],
+      ["surrogate key", overridesWith({ [high]: 1 })],
+      ["one level too deep", overridesWith(nested(COMMAND_MAXIMUM_ARGUMENT_DEPTH + 1))],
+      ["far too deep", overridesWith(nested(100_000))],
+      ["surrogate command id", overridesWith(null, `app:${high}`)],
+    ];
+    const client = new CommandClient(ports({}));
+    for (const [label, overrides] of refused) {
+      for (const override of overrides) {
+        await expect(client.preview(previewOf(override)), label).rejects.toBeInstanceOf(
+          CommandProtocolValidationError,
+        );
+      }
+    }
+    for (const raw of [intact, { [intact]: [intact] }, nested(COMMAND_MAXIMUM_ARGUMENT_DEPTH)]) {
+      for (const override of overridesWith(raw)) {
+        expect(() => assertValidCommandKeymapPreview(previewOf(override))).not.toThrow();
+      }
+    }
   });
 
   test("admits any arguments JSON carries unchanged", () => {
@@ -225,6 +253,17 @@ function availabilityOf(count: number): CommandAvailabilitySnapshot {
       availability: { state: "available", reason: null },
     })),
   };
+}
+
+type Nested = number | Array<Nested>;
+
+/** A value inside `depth` arrays. */
+function nested(depth: number): Nested {
+  let value: Nested = 1;
+  for (let level = 0; level < depth; level += 1) {
+    value = [value];
+  }
+  return value;
 }
 
 function sparse(length: number): Array<unknown> {

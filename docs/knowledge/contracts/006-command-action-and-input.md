@@ -163,6 +163,8 @@ grammar of contract 010, and every nested member is checked. Raw override
 arguments are refused unless JSON carries them unchanged; their shape stays the
 sealed registry's to validate. The boundary holds command integers to the `i64`
 range, and keywords and availability records to the generated Rust limits.
+Arguments must also decode in Rust: no unpaired surrogate in a string or key,
+and no deeper nesting than the bindings measure for a keymap request.
 
 A search the consumer injects is not part of the controller's load. Its failure
 leaves the loaded commands ready, clears the search hits and is reported as

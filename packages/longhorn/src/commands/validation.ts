@@ -1,5 +1,5 @@
 import { isOpaqueId } from "../core/identifiers.ts";
-import { isJsonValue } from "../core/json-value.ts";
+import { isJsonValue, isUnicodeText } from "../core/json-value.ts";
 import { checkWireFields, readWireRecord, unsigned32, wireVariantFields } from "../core/record.ts";
 import {
   COMMAND_VARIANT_FIELDS,
@@ -20,6 +20,7 @@ import {
   COMMAND_KEYMAP_PROTOCOL_VERSION,
   COMMAND_KEYMAP_RECOVERY_CODES,
   COMMAND_KEYMAP_REJECTION_CODES,
+  COMMAND_MAXIMUM_ARGUMENT_DEPTH,
   COMMAND_MAXIMUM_AVAILABILITY_RECORDS,
   COMMAND_MAXIMUM_DIAGNOSTIC_BYTES,
   COMMAND_MAXIMUM_KEYWORD_BYTES,
@@ -327,7 +328,7 @@ function bindingPayload(record: Record<string, unknown>, path: string): void {
   commandId(record.commandId, `${path}.commandId`);
   // The sealed registry validates these against the command's schema. Here they
   // only have to reach it unchanged.
-  if (!isJsonValue(record.arguments)) {
+  if (!isJsonValue(record.arguments, COMMAND_MAXIMUM_ARGUMENT_DEPTH)) {
     fail(`${path}.arguments`, "expected a JSON value");
   }
 }
@@ -479,6 +480,9 @@ function identifier(value: unknown, path: string): void {
 // opaque grammar: contract 006 has the scorer fold them for search.
 function commandId(value: unknown, path: string): string {
   text(value, path);
+  if (!isUnicodeText(value)) {
+    fail(path, "expected Unicode text");
+  }
   return value;
 }
 
@@ -497,8 +501,8 @@ function text(value: unknown, path: string): asserts value is string {
 function keyword(value: unknown, path: string): void {
   if (
     typeof value !== "string" ||
-    /^\p{White_Space}*$/u.test(value) ||
-    new TextEncoder().encode(value).length > COMMAND_MAXIMUM_KEYWORD_BYTES
+    exceedsBytes(value, COMMAND_MAXIMUM_KEYWORD_BYTES) ||
+    /^\p{White_Space}*$/u.test(value)
   ) {
     fail(path, "expected bounded non-blank keyword");
   }
@@ -508,10 +512,16 @@ function diagnosticText(value: unknown, path: string): void {
   if (
     typeof value !== "string" ||
     value.length === 0 ||
-    new TextEncoder().encode(value).length > COMMAND_MAXIMUM_DIAGNOSTIC_BYTES
+    exceedsBytes(value, COMMAND_MAXIMUM_DIAGNOSTIC_BYTES)
   ) {
     fail(path, "expected bounded non-empty diagnostic");
   }
+}
+
+// A string never encodes to fewer bytes than its length, so an oversized one is
+// refused without encoding it.
+function exceedsBytes(value: string, maximum: number): boolean {
+  return value.length > maximum || new TextEncoder().encode(value).length > maximum;
 }
 
 function physicalCode(value: unknown, path: string): void {

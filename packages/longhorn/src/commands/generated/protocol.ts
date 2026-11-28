@@ -6,6 +6,7 @@ export const COMMAND_MAXIMUM_PHYSICAL_CODE_BYTES = 64 as const;
 export const COMMAND_MAXIMUM_DIAGNOSTIC_BYTES = 4096 as const;
 export const COMMAND_MAXIMUM_KEYWORD_BYTES = 65536 as const;
 export const COMMAND_MAXIMUM_AVAILABILITY_RECORDS = 65536 as const;
+export const COMMAND_MAXIMUM_ARGUMENT_DEPTH = 121 as const;
 export const COMMAND_PLATFORMS = ["macOs","windows","linux"] as const;
 export const COMMAND_PLATFORM_SCOPES = ["any","macOs","windows","linux"] as const;
 export const COMMAND_TEXT_INPUT_POLICIES = ["blocked","allowed"] as const;
