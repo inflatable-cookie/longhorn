@@ -1,10 +1,12 @@
 import { fireEvent, render, waitFor } from "@testing-library/svelte";
+import { tick } from "svelte";
 import { describe, expect, it } from "vitest";
 
 import { SettingsSession } from "../../src/settings/poodle.ts";
 import { SETTINGS_RESET_COMMAND } from "../../../longhorn/src/settings/index.ts";
 import SettingsShellHarness from "./SettingsShellHarness.svelte";
 import {
+  deferred,
   FakeSettingsTransport,
   fixture,
   registry,
@@ -152,6 +154,51 @@ describe("SettingsShell", () => {
     await session.stop();
   });
 
+  it("keeps search focused when the first page finishes loading", async () => {
+    const transport = new FakeSettingsTransport();
+    const load = deferred();
+    transport.loadGate = load.promise;
+    const session = createSession(transport);
+    const mounted = render(SettingsShellHarness, { props: { session } });
+
+    try {
+      await mounted.findByText("Loading settings");
+      const search = mounted.getByRole("searchbox", { name: "Search settings" });
+      search.focus();
+      expect(document.activeElement).toBe(search);
+      load.resolve();
+      await mounted.findByTestId("consumer-page");
+      await tick();
+      expect(document.activeElement).toBe(search);
+    } finally {
+      load.resolve();
+      mounted.unmount();
+      await session.stop();
+    }
+  });
+
+  it("keeps search focused when a background registry update retains the route", async () => {
+    const transport = new FakeSettingsTransport();
+    const session = createSession(transport);
+    const mounted = render(SettingsShellHarness, { props: { session } });
+    await mounted.findByTestId("consumer-page");
+
+    const search = mounted.getByRole("searchbox", { name: "Search settings" });
+    search.focus();
+    const generation = transport.registryValue.generation + 1;
+    const revision = session.focusRevision;
+    transport.publishRegistry(generation);
+    await waitFor(() => {
+      expect(session.registry?.generation).toBe(generation);
+      expect(session.status.kind).toBe("ready");
+    });
+    expect(session.focusRevision).toBe(revision);
+    expect(document.activeElement).toBe(search);
+
+    mounted.unmount();
+    await session.stop();
+  });
+
   /**
    * A rail click is a shell action, and a rejected navigation used to escape
    * through a promise nobody observed: no record on screen, and the rejection
@@ -167,6 +214,7 @@ describe("SettingsShell", () => {
       props: { session },
     });
     await mounted.findByTestId("consumer-page");
+    await tick();
 
     transport.loadError = new Error("scope unavailable");
     await fireEvent.click(await mounted.findByText("Advanced"));

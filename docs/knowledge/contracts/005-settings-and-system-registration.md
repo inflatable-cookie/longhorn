@@ -141,6 +141,11 @@ Listener registration precedes initial snapshots. Scope revision and registry
 generation reject stale updates. Teardown releases listeners and pending
 session work exactly once.
 
+An authority replacement clears the current page session before scope
+teardown. Page sessions are published after route scopes load. Explicit
+navigation requests page focus. Initial and background registry loads leave
+focus where the shell or operator placed it.
+
 ## Presentation
 
 The same registry and session controller can be hosted in a modal, independent
