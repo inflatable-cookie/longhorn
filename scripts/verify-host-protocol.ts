@@ -1,3 +1,4 @@
+import { verifyInvokeArguments } from "./host-protocol-arguments.ts";
 import { isRecord } from "../packages/longhorn/src/core/record.ts";
 import { parseJsonRecord, requireStrings } from "./proof-json.ts";
 import { errorCode, requireValue } from "./proof-support.ts";
@@ -74,7 +75,11 @@ export const DEFAULT_SEAMS: HostProtocolSeams = {
   eventsRustOnly: seamEventsRustOnly,
 };
 
-function walk(directory: string, suffix: string, files: Array<string> = []): Array<string> {
+function walk(
+  directory: string,
+  suffix: string | ReadonlyArray<string>,
+  files: Array<string> = [],
+): Array<string> {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     // Never descend into installed packages. This walks source for protocol
     // strings, and a dependency tree holds none that belong to this repository.
@@ -84,7 +89,9 @@ function walk(directory: string, suffix: string, files: Array<string> = []): Arr
     const path = join(directory, entry.name);
     if (entry.isDirectory()) {
       walk(path, suffix, files);
-    } else if (path.endsWith(suffix)) {
+    } else if (
+      (typeof suffix === "string" ? [suffix] : suffix).some((extension) => path.endsWith(extension))
+    ) {
       files.push(path);
     }
   }
@@ -96,7 +103,7 @@ function collectSource(
   directories: Array<string>,
   matcher: RegExp,
   prefix: string,
-  suffix: string,
+  suffix: string | ReadonlyArray<string>,
   sourceSubdir?: string,
 ): Set<string> {
   const found = new Set<string>();
@@ -132,7 +139,7 @@ export function verifyHostProtocol(
   const tauriCrateNames = readdirSync(join(repoRoot, "crates")).filter((name) =>
     name.startsWith("longhorn-tauri-"),
   );
-  const packageNames = readdirSync(join(repoRoot, "packages")).filter((name) => name !== "poodle");
+  const packageNames = readdirSync(join(repoRoot, "packages"));
 
   // Scan only `src/` on Rust crates so integration tests (`tests/`) and
   // examples never count as shipped Tauri commands or event emitters.
@@ -157,17 +164,30 @@ export function verifyHostProtocol(
     packageNames,
     /"(longhorn_[a-z0-9_]+)"/g,
     "packages",
-    ".ts",
+    [".ts", ".svelte"],
+    "src",
   );
   const tsEvents = collectSource(
     repoRoot,
     packageNames,
     /"(longhorn:\/\/[a-z0-9/-]+)"/g,
     "packages",
-    ".ts",
+    [".ts", ".svelte"],
+    "src",
   );
 
-  const problems: Array<string> = [];
+  const argumentCheck = verifyInvokeArguments(
+    tauriCrateNames.flatMap((name) => walk(join(repoRoot, "crates", name, "src"), ".rs")),
+    packageNames.flatMap((name) =>
+      walk(join(repoRoot, "packages", name, "src"), [".ts", ".svelte"]),
+    ),
+  );
+  const problems = argumentCheck.problems;
+  for (const command of rustCommands) {
+    if (tsCommands.has(command) && !argumentCheck.checked.has(command)) {
+      problems.push(`no inspectable renderer invoke for command: ${command}`);
+    }
+  }
 
   for (const command of tsCommands) {
     if (!rustCommands.has(command) && !seams.commands.has(command)) {
@@ -288,6 +308,7 @@ export function verifyHostProtocol(
     outcome: "pass",
     rustCommands: rustCommands.size,
     rendererCommands: tsCommands.size,
+    argumentCommands: argumentCheck.checked.size,
     seamCommands: seams.commands.size + seams.commandsRustOnly.size,
     rustEvents: rustEvents.size,
     rendererEvents: tsEvents.size,

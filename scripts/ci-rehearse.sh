@@ -50,7 +50,7 @@ step "4/6 runner tools (scripts must not invoke rg)"
 bun scripts/check-runner-tools.ts
 
 step "5/6 fresh CARGO_HOME (lockfile pins must fetch without a warm cache)"
-cargo_home=$(mktemp -d)
+cargo_home=$(bash scripts/external-scratch.sh ci-rehearse-cargo-home)
 # The one switch point: `oxide fetch`/`oxide metadata` locally, plain `cargo`
 # on a runner. Both are non-building subcommands, so Oxide passes them straight
 # through with the same arguments and this fresh CARGO_HOME.

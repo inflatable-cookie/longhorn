@@ -30,3 +30,9 @@ test("a script that stages Rust builds never takes its storage from os.tmpdir()"
   // The scan must find the proofs it guards, or it proves nothing.
   expect(staging.length).toBeGreaterThanOrEqual(12);
 });
+
+test("CI rehearsal allocates Cargo home on managed scratch", async () => {
+  const source = await readFile(join(scriptsRoot, "ci-rehearse.sh"), "utf8");
+  expect(source).toMatch(/cargo_home=\$\(bash scripts\/external-scratch\.sh /);
+  expect(source).not.toMatch(/cargo_home=\$\(mktemp/);
+});
