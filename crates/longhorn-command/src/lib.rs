@@ -21,7 +21,8 @@ pub use argument::{
 pub use availability::{
     CommandAvailability, CommandAvailabilityReason, CommandAvailabilityReasonCode,
     CommandAvailabilityRecord, CommandAvailabilitySnapshot, CommandAvailabilityState,
-    CommandDiagnostic, CommandDiagnosticError, CommandEvidence, MAXIMUM_COMMAND_DIAGNOSTIC_BYTES,
+    CommandDiagnostic, CommandDiagnosticError, CommandEvidence,
+    MAXIMUM_COMMAND_AVAILABILITY_RECORDS, MAXIMUM_COMMAND_DIAGNOSTIC_BYTES,
 };
 pub use context::{
     CommandCapabilitySnapshot, CommandCapabilitySnapshotError, CommandContextRevision,
@@ -29,7 +30,7 @@ pub use context::{
 };
 pub use declaration::{
     CommandCapabilityDefinition, CommandContextDefinition, CommandDefinition, CommandKeyword,
-    CommandSurface, CommandTextInputPolicy, CommandVisibility,
+    CommandSurface, CommandTextInputPolicy, CommandVisibility, MAXIMUM_COMMAND_KEYWORD_BYTES,
 };
 pub use error::{
     CommandArgumentError, CommandArgumentErrorCode, CommandRegistryError, CommandRegistryErrorCode,

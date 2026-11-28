@@ -9,8 +9,9 @@ export interface CorruptionOptions {
 
 /**
  * Asserts that `validate` admits `valid` and refuses every single-point
- * corruption of it: an added key, a dropped key, or any nested value replaced
- * by an unrelated record. A member no validator reads survives one of these.
+ * corruption of it: an added key, a dropped key, an array given a hole, or any
+ * nested value replaced by an unrelated record. A member no validator reads
+ * survives one of these.
  */
 export function expectStrict(
   validate: (value: unknown) => void,
@@ -41,6 +42,9 @@ function corruptions(value: unknown, path: string, options: CorruptionOptions): 
   const found: Array<Corruption> =
     path === "$" ? [] : [{ label: `replaced ${path}`, payload: { corrupt: true } }];
   if (Array.isArray(value)) {
+    const holed: Array<unknown> = structuredClone(value);
+    holed.length += 1;
+    found.push({ label: `holed ${path}`, payload: holed });
     value.forEach((entry, index) => {
       for (const { label, payload } of corruptions(entry, `${path}.${index}`, options)) {
         const copy: Array<unknown> = structuredClone(value);

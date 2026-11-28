@@ -1,4 +1,5 @@
 import { isOpaqueId } from "../core/identifiers.ts";
+import { isJsonValue } from "../core/json-value.ts";
 import { checkWireFields, readWireRecord, unsigned32, wireVariantFields } from "../core/record.ts";
 import {
   COMMAND_VARIANT_FIELDS,
@@ -19,7 +20,9 @@ import {
   COMMAND_KEYMAP_PROTOCOL_VERSION,
   COMMAND_KEYMAP_RECOVERY_CODES,
   COMMAND_KEYMAP_REJECTION_CODES,
+  COMMAND_MAXIMUM_AVAILABILITY_RECORDS,
   COMMAND_MAXIMUM_DIAGNOSTIC_BYTES,
+  COMMAND_MAXIMUM_KEYWORD_BYTES,
   COMMAND_PLATFORM_SCOPES,
   COMMAND_PLATFORMS,
   COMMAND_TEXT_INPUT_POLICIES,
@@ -39,6 +42,10 @@ import type {
 } from "./generated/protocol.ts";
 import { COMMANDS_FIELDS } from "./generated/fields.ts";
 import { isPhysicalCode } from "./physical-code.ts";
+
+// Rust holds command integers as `i64`. `i64::MAX` reaches JavaScript rounded up
+// to 2^63, so that endpoint is admitted.
+const INTEGER_ENDPOINT = 2 ** 63;
 
 export class CommandProtocolValidationError extends Error {
   readonly code = "command_protocol_incompatible";
@@ -70,7 +77,7 @@ export function assertValidCommandAvailabilitySnapshot(
   finiteInteger(record.registryGeneration, "$.registryGeneration");
   finiteInteger(record.contextRevision, "$.contextRevision");
   let previous = "";
-  list(record.records, "$.records", (entry, path) => {
+  const checkRecord = (entry: unknown, path: string): void => {
     const item = object(entry, path, COMMANDS_FIELDS.CommandAvailabilityRecord);
     const id = commandId(item.commandId, `${path}.commandId`);
     if (previous !== "" && id <= previous) {
@@ -78,7 +85,8 @@ export function assertValidCommandAvailabilitySnapshot(
     }
     previous = id;
     availability(item.availability, `${path}.availability`);
-  });
+  };
+  list(record.records, "$.records", checkRecord, COMMAND_MAXIMUM_AVAILABILITY_RECORDS);
 }
 
 export function assertValidCommandCatalogueChangedEvent(
@@ -317,8 +325,9 @@ function bindingPayload(record: Record<string, unknown>, path: string): void {
   keyTrigger(record.trigger, `${path}.trigger`);
   identifier(record.contextId, `${path}.contextId`);
   commandId(record.commandId, `${path}.commandId`);
-  // Raw JSON the registry validates; only a value JSON cannot carry is refused.
-  if (record.arguments === undefined) {
+  // The sealed registry validates these against the command's schema. Here they
+  // only have to reach it unchanged.
+  if (!isJsonValue(record.arguments)) {
     fail(`${path}.arguments`, "expected a JSON value");
   }
 }
@@ -403,8 +412,8 @@ function argumentKind(value: unknown, path: string): void {
       nullable(record.maximum, `${path}.maximum`, finiteNumber);
       return;
     case "integer":
-      nullable(record.minimum, `${path}.minimum`, wholeNumber);
-      nullable(record.maximum, `${path}.maximum`, wholeNumber);
+      nullable(record.minimum, `${path}.minimum`, integer);
+      nullable(record.maximum, `${path}.maximum`, integer);
       return;
     case "string":
       finiteInteger(record.maximumBytes, `${path}.maximumBytes`);
@@ -429,8 +438,7 @@ function argumentValue(value: unknown, path: string): void {
       finiteNumber(record.value, valuePath);
       return;
     case "integer":
-      // Rust holds an `i64`, so a whole number beyond the safe range is valid.
-      wholeNumber(record.value, valuePath);
+      integer(record.value, valuePath);
       return;
     case "string":
       string(record.value, valuePath);
@@ -487,8 +495,12 @@ function text(value: unknown, path: string): asserts value is string {
 }
 
 function keyword(value: unknown, path: string): void {
-  if (typeof value !== "string" || /^\p{White_Space}*$/u.test(value)) {
-    fail(path, "expected non-blank keyword");
+  if (
+    typeof value !== "string" ||
+    /^\p{White_Space}*$/u.test(value) ||
+    new TextEncoder().encode(value).length > COMMAND_MAXIMUM_KEYWORD_BYTES
+  ) {
+    fail(path, "expected bounded non-blank keyword");
   }
 }
 
@@ -534,9 +546,9 @@ function finiteInteger(value: unknown, path: string): void {
   }
 }
 
-function wholeNumber(value: unknown, path: string): void {
-  if (!Number.isInteger(value)) {
-    fail(path, "expected integer");
+function integer(value: unknown, path: string): void {
+  if (typeof value !== "number" || !Number.isInteger(value) || Math.abs(value) > INTEGER_ENDPOINT) {
+    fail(path, "expected 64-bit integer");
   }
 }
 
@@ -568,11 +580,22 @@ function object(
   return result;
 }
 
-function list(value: unknown, path: string, check: (value: unknown, path: string) => void): void {
+function list(
+  value: unknown,
+  path: string,
+  check: (value: unknown, path: string) => void,
+  maximum = Number.POSITIVE_INFINITY,
+): void {
   if (!Array.isArray(value)) {
     fail(path, "expected array");
   }
-  value.forEach((entry, index) => check(entry, `${path}[${index}]`));
+  if (value.length > maximum) {
+    fail(path, `expected at most ${maximum} entries`);
+  }
+  // `entries` visits a hole as `undefined`, which every check refuses.
+  for (const [index, entry] of value.entries()) {
+    check(entry, `${path}[${index}]`);
+  }
 }
 
 function member<const T extends ReadonlyArray<string>>(

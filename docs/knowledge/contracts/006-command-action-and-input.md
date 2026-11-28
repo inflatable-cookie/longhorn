@@ -159,7 +159,10 @@ command ID, or description. Command ID matching is case-insensitive. The
 TypeScript scorer folds IDs supplied through injected ports. Search results
 carry the original IDs for dispatch. The TypeScript boundary therefore requires
 only a non-empty command id; every other command identifier follows the opaque
-grammar of contract 010, and every nested member is checked.
+grammar of contract 010, and every nested member is checked. Raw override
+arguments are refused unless JSON carries them unchanged; their shape stays the
+sealed registry's to validate. The boundary holds command integers to the `i64`
+range, and keywords and availability records to the generated Rust limits.
 
 A search the consumer injects is not part of the controller's load. Its failure
 leaves the loaded commands ready, clears the search hits and is reported as

@@ -13,7 +13,8 @@ use longhorn_command::{
     CommandModifiers, CommandPhysicalCode, CommandPlatform, CommandPlatformScope,
     CommandRegistryDigest, CommandRegistryGeneration, CommandSearchHit, CommandShortcutRecord,
     CommandTextInputPolicy, CommandTriggerModifiers, CommandVisibility,
-    MAXIMUM_COMMAND_DIAGNOSTIC_BYTES, MAXIMUM_PHYSICAL_CODE_BYTES,
+    MAXIMUM_COMMAND_AVAILABILITY_RECORDS, MAXIMUM_COMMAND_DIAGNOSTIC_BYTES,
+    MAXIMUM_COMMAND_KEYWORD_BYTES, MAXIMUM_PHYSICAL_CODE_BYTES,
 };
 use longhorn_command_config::{
     COMMAND_KEYMAP_PROTOCOL_VERSION, CommandCatalogueChangedEvent, CommandCatalogueSnapshot,
@@ -170,6 +171,8 @@ pub fn render() -> Result<Vec<Artifact>, Box<dyn Error>> {
          export const COMMAND_KEYMAP_PROTOCOL_VERSION = {COMMAND_KEYMAP_PROTOCOL_VERSION} as const;\n\
          export const COMMAND_MAXIMUM_PHYSICAL_CODE_BYTES = {MAXIMUM_PHYSICAL_CODE_BYTES} as const;\n\
          export const COMMAND_MAXIMUM_DIAGNOSTIC_BYTES = {MAXIMUM_COMMAND_DIAGNOSTIC_BYTES} as const;\n\
+         export const COMMAND_MAXIMUM_KEYWORD_BYTES = {MAXIMUM_COMMAND_KEYWORD_BYTES} as const;\n\
+         export const COMMAND_MAXIMUM_AVAILABILITY_RECORDS = {MAXIMUM_COMMAND_AVAILABILITY_RECORDS} as const;\n\
          export const COMMAND_PLATFORMS = {} as const;\n\
          export const COMMAND_PLATFORM_SCOPES = {} as const;\n\
          export const COMMAND_TEXT_INPUT_POLICIES = {} as const;\n\
