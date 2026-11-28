@@ -14,6 +14,7 @@ import type {
   SurfaceMutationRequest,
   SurfaceMutationResponse,
 } from "@inflatable-cookie/longhorn/surfaces";
+import { wireCopy } from "../../src/core/wire-copy.ts";
 import { expectStrict } from "../corruption.ts";
 
 const document: SurfaceDocument = {
@@ -143,6 +144,10 @@ function answering(reply: SurfaceMutationResponse): SurfaceClient {
   return new SurfaceClient(transport);
 }
 
+function renamedTo(label: string): SurfaceMutationCommand {
+  return { kind: "rename_surface", surface_id, label };
+}
+
 describe("Surface mutation correlation", () => {
   const request: SurfaceMutationRequest = {
     request_id: "request:mine",
@@ -156,27 +161,43 @@ describe("Surface mutation correlation", () => {
     }
   });
 
-  test("correlates to the id it dispatched, not to the caller's later edit", async () => {
+  test("sends and correlates the request as it was when dispatched", async () => {
     for (const [replyId, outcome] of [
       ["request:mine", "accepted"],
       ["request:other", "refused"],
     ] as const) {
-      const deferred = Promise.withResolvers<SurfaceMutationResponse>();
+      const queue = Promise.withResolvers<void>();
+      const sent: Array<unknown> = [];
+      const reply = committed(replyId);
       const client = new SurfaceClient({
         listen: async () => () => {},
-        invoke: () => deferred.promise,
+        // A queued transport reads its arguments only when it gets to them.
+        invoke: async (_command, args) => {
+          await queue.promise;
+          sent.push(wireCopy(args));
+          return reply;
+        },
       });
-      const held = { ...request };
+      const held = { ...request, command: { ...request.command } };
       const pending = client.mutate(held);
       held.request_id = "request:other";
-      const reply = committed(replyId);
-      deferred.resolve(reply);
+      held.expected_revision = 9;
+      Object.assign(held.command, { surface_id: "surface:other" });
+      queue.resolve();
       if (outcome === "accepted") {
         await expect(pending).resolves.toBe(reply);
       } else {
         await expect(pending).rejects.toMatchObject({ code: "uncorrelated_response" });
       }
+      expect(sent).toEqual([{ request }]);
     }
+  });
+
+  test("refuses a label Rust cannot decode", () => {
+    expect(() => assertValidSurfaceMutationCommand(renamedTo("Notes 🎛"))).not.toThrow();
+    expect(() => assertValidSurfaceMutationCommand(renamedTo("Notes 🎛".slice(0, -1)))).toThrow(
+      "invalid_object",
+    );
   });
 
   test("refuses a reply for another request", async () => {

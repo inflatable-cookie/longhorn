@@ -242,7 +242,9 @@ authority, and derives that strictness from it.** Concretely:
   and aborts, and every command catalogue, availability, keymap request and
   reply are checked to their leaves. A hole in a command, settings or Surface
   array is refused like any other invalid member. The Surface client refuses a
-  mutation reply that does not echo the request id it dispatched.
+  mutation reply that does not echo the request id it dispatched; it sends a
+  copy of the request taken at dispatch. A settings list over its bound is
+  refused before an item is read.
 - **Opaque identifiers follow one generated rule.** Rust declares the
   characters and byte bound, and the bindings emit them once as
   `OPAQUE_ID_RULE`. The bridge, command, config, history, native-content,

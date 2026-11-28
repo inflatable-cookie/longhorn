@@ -1,4 +1,5 @@
 import { isOpaqueId } from "../core/identifiers.ts";
+import { isUnicodeText } from "../core/json-value.ts";
 import { isLayoutRatio } from "../layout/ratio.ts";
 import {
   checkWireFields,
@@ -172,7 +173,7 @@ function assertSurfaceCursor(value: Record<string, unknown>): void {
 
 function validateSurface(value: unknown): void {
   const surface = record(value, SURFACE_FIELDS.SurfaceRecord);
-  assertFields(surface, { id: isOpaqueId, schema_id: isOpaqueId, label: isNullableString });
+  assertFields(surface, { id: isOpaqueId, schema_id: isOpaqueId, label: isNullableText });
   validatePresentation(surface.presentation);
   for (const entry of array(surface.regions)) {
     const region = record(entry, SURFACE_FIELDS.RegionState);
@@ -223,7 +224,7 @@ const mutationFields = {
   source_window_id: field(isOpaqueId),
   target_window_id: field(isOpaqueId),
   previous_active_surface_id: field(isNullableId),
-  label: field(isNullableString),
+  label: field(isNullableText),
   insertion_index: field(unsigned32),
   surface_ids: assertIds,
   host_preferences: validateHostPreferences,
@@ -265,8 +266,8 @@ function isString(value: unknown): boolean {
   return typeof value === "string";
 }
 
-function isNullableString(value: unknown): boolean {
-  return value === null || isString(value);
+function isNullableText(value: unknown): boolean {
+  return value === null || (typeof value === "string" && isUnicodeText(value));
 }
 
 function isNullableId(value: unknown): boolean {
