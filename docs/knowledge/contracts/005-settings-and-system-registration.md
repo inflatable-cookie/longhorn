@@ -142,8 +142,9 @@ generation reject stale updates. Teardown releases listeners and pending
 session work exactly once.
 
 An authority replacement clears the current page session before scope
-teardown. Page sessions are published after route scopes load. A registry
-update that retains the current page and anchor leaves focus alone.
+teardown. Page sessions are published after route scopes load. Explicit
+navigation requests page focus. Initial and background registry loads leave
+focus where the shell or operator placed it.
 
 ## Presentation
 

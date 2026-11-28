@@ -1,10 +1,12 @@
 import { fireEvent, render, waitFor } from "@testing-library/svelte";
+import { tick } from "svelte";
 import { describe, expect, it } from "vitest";
 
 import { SettingsSession } from "../../src/settings/poodle.ts";
 import { SETTINGS_RESET_COMMAND } from "../../../longhorn/src/settings/index.ts";
 import SettingsShellHarness from "./SettingsShellHarness.svelte";
 import {
+  deferred,
   FakeSettingsTransport,
   fixture,
   registry,
@@ -152,13 +154,34 @@ describe("SettingsShell", () => {
     await session.stop();
   });
 
+  it("keeps search focused when the first page finishes loading", async () => {
+    const transport = new FakeSettingsTransport();
+    const load = deferred();
+    transport.loadGate = load.promise;
+    const session = createSession(transport);
+    const mounted = render(SettingsShellHarness, { props: { session } });
+
+    try {
+      await mounted.findByText("Loading settings");
+      const search = mounted.getByRole("searchbox", { name: "Search settings" });
+      search.focus();
+      expect(document.activeElement).toBe(search);
+      load.resolve();
+      await mounted.findByTestId("consumer-page");
+      await tick();
+      expect(document.activeElement).toBe(search);
+    } finally {
+      load.resolve();
+      mounted.unmount();
+      await session.stop();
+    }
+  });
+
   it("keeps search focused when a background registry update retains the route", async () => {
     const transport = new FakeSettingsTransport();
     const session = createSession(transport);
     const mounted = render(SettingsShellHarness, { props: { session } });
     await mounted.findByTestId("consumer-page");
-    const target = document.querySelector('[data-page-id="app:audio"]');
-    await waitFor(() => expect(document.activeElement).toBe(target));
 
     const search = mounted.getByRole("searchbox", { name: "Search settings" });
     search.focus();
@@ -191,6 +214,7 @@ describe("SettingsShell", () => {
       props: { session },
     });
     await mounted.findByTestId("consumer-page");
+    await tick();
 
     transport.loadError = new Error("scope unavailable");
     await fireEvent.click(await mounted.findByText("Advanced"));

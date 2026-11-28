@@ -38,6 +38,44 @@ describe("operation Svelte and public Poodle adapters", () => {
     expect(port.listeners.size).toBe(0);
   });
 
+  it.each(["retry", "start"] as const)(
+    "keeps a retry teardown error visible and recovers through %s",
+    async (recover) => {
+      const { port, session } = createMountedSession();
+      const refreshError = new Error("Operation refresh failed");
+      const teardownError = new Error("Operation unlisten failed");
+      const listen = port.listen.bind(port);
+      vi.spyOn(port, "listen").mockImplementationOnce((listener) => {
+        const unlisten = listen(listener);
+        return async () => {
+          await unlisten();
+          throw teardownError;
+        };
+      });
+
+      try {
+        await session.start();
+        vi.spyOn(port, "snapshot").mockRejectedValueOnce(refreshError);
+        port.publish(loopholeSnapshot());
+        await waitFor(() =>
+          expect(session.status).toEqual({ kind: "failed", error: refreshError }),
+        );
+
+        await expect(session.retry()).rejects.toBe(teardownError);
+        expect(session.status).toEqual({ kind: "failed", error: teardownError });
+        expect(port.listeners.size).toBe(0);
+
+        await session[recover]();
+        expect(session.status.kind).toBe("ready");
+        expect(session.snapshot?.catalogueRevision).toBe(port.snapshotValue.catalogueRevision);
+        expect(port.listeners.size).toBe(1);
+      } finally {
+        await session.stop();
+      }
+      expect(port.listeners.size).toBe(0);
+    },
+  );
+
   it("keeps operation projections read-only while session commands update selection", async () => {
     const { session } = createMountedSession();
     await session.start();

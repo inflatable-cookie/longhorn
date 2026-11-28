@@ -30,7 +30,10 @@ export class SessionProjection<Projection> {
   }
 
   start(): Promise<void> {
-    return this.#lifetime.start(() => this.#controller.start(), true);
+    return this.#lifetime.start(() => {
+      this.#retryFailure = undefined;
+      return this.#controller.start();
+    }, true);
   }
 
   stop(): Promise<void> {

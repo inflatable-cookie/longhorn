@@ -75,6 +75,7 @@
   const saving = $derived(
     busy || mutation?.kind === "previewing" || mutation?.kind === "committing",
   );
+  const hasRetainedEditor = $derived(status.kind === "failed" && (records.length > 0 || dirty));
 </script>
 
 <section aria-label="Keybindings">
@@ -84,7 +85,9 @@
     {:else if status.kind === "failed"}
       <Callout
         tone="danger"
-        title="Keyboard shortcuts could not be loaded"
+        title={hasRetainedEditor
+          ? "Keyboard shortcuts could not be refreshed"
+          : "Keyboard shortcuts could not be loaded"}
         message={errorMessage(status.error)}
         announceMode="polite"
       />
@@ -97,7 +100,9 @@
         message={status.kind === "recovery" ? status.recovery.detail : status.detail}
         announceMode="polite"
       />
-    {:else}
+    {/if}
+
+    {#if status.kind === "ready" || hasRetainedEditor}
       <TextInput
         type="search"
         value={query}

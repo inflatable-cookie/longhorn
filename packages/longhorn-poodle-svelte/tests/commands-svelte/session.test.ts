@@ -136,7 +136,7 @@ describe("command Svelte and public Poodle adapters", () => {
     const { session } = createSession();
     await session.start();
     const records = session.settingsRecords;
-    const mounted = render(KeybindingSettings, { records, status: { kind: "loading" } });
+    const mounted = render(KeybindingSettings, { records: [], status: { kind: "loading" } });
     expect(mounted.getByLabelText("Loading keyboard shortcuts")).toBeTruthy();
     expect(mounted.queryByRole("listitem")).toBeNull();
 
@@ -144,7 +144,7 @@ describe("command Svelte and public Poodle adapters", () => {
     expect(mounted.getByText("Keymap host offline")).toBeTruthy();
     expect(mounted.queryByText("No matching commands")).toBeNull();
 
-    await mounted.rerender({ status: { kind: "ready" }, query: "does not exist" });
+    await mounted.rerender({ records, status: { kind: "ready" }, query: "does not exist" });
     expect(mounted.getByText("No matching commands")).toBeTruthy();
     expect(mounted.queryByText("Keymap host offline")).toBeNull();
 
@@ -157,6 +157,26 @@ describe("command Svelte and public Poodle adapters", () => {
     expect(mounted.queryByText("No matching commands")).toBeNull();
     expect(mounted.getByRole("button", { name: "Apply" }).hasAttribute("disabled")).toBe(false);
     await session.stop();
+  });
+
+  it("keeps keybinding records and draft actions available after a refresh failure", async () => {
+    const { session } = createSession();
+    try {
+      await session.start();
+      const mounted = render(KeybindingSettings, { records: session.settingsRecords, dirty: true });
+
+      await mounted.rerender({
+        status: { kind: "failed", error: new Error("Keymap refresh failed") },
+      });
+      expect(mounted.getByText("Keyboard shortcuts could not be refreshed")).toBeTruthy();
+      expect(mounted.getByText("Keymap refresh failed")).toBeTruthy();
+      expect(mounted.getAllByRole("listitem")).toHaveLength(session.settingsRecords.length);
+      for (const name of ["Apply", "Cancel"]) {
+        expect(mounted.getByRole("button", { name }).hasAttribute("disabled")).toBe(false);
+      }
+    } finally {
+      await session.stop();
+    }
   });
 
   it("resets the keymap only after confirmation", async () => {

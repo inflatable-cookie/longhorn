@@ -178,7 +178,12 @@
     const current = session;
     const revision = current.focusRevision;
     const target = focusTarget;
-    if (!open || target === null || revision === 0) {
+    // An already committed route belongs to the previous shell or opening.
+    if (!open || focusedRoute?.session !== current) {
+      focusedRoute = { session: current, revision };
+      return;
+    }
+    if (target === null || focusedRoute.revision === revision) {
       return;
     }
     void tick().then(() => {

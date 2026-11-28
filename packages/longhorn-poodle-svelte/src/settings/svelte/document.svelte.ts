@@ -118,8 +118,7 @@ export class SettingsSessionDocument {
         ? preferredRoute
         : { pageId: firstPage.id };
     this.#acceptsRoutes = true;
-    const moved = route.pageId !== this.#route?.pageId || route.anchorId !== this.#route?.anchorId;
-    await this.#installRoute(route, moved);
+    await this.#installRoute(route, false);
     return "ready";
   }
 
