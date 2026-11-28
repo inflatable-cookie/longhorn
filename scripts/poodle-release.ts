@@ -7,7 +7,7 @@ import { readPackageIdentity, readPackageManifest } from "./proof-json.ts";
 // unpublished: the only way to prove a consumer could install it was to pack it
 // and install the pack. Poodle publishes to the public registry now, so the
 // proofs install what a real consumer installs, and the pack directory is gone.
-// Which release that is comes from the root manifest's pin -- 0.4.16 as of
+// Which release that is comes from the root manifest's pin -- 0.5.0 as of
 // the update-state migration -- and is never a literal in this file.
 //
 // The integrity claim survives the move rather than being dropped. It used to

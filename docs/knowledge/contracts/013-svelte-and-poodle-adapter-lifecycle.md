@@ -117,10 +117,10 @@ to start native dragging. Failure goes through an injected reporter.
 - The Poodle adapter proof pins one exact published Poodle version. The
   preview-artifact era ended when Poodle released publicly.
 - The dev and proof installs pin exact
-  `@inflatable-cookie/poodle-svelte@0.4.16` from the public registry; the
-  adapter's published peer is the optional range `>=0.4.16 <0.5` (floor raised
-  2026-11-26). Its Rust crates now use tag `v0.4.16` at
-  `114c7b5a0bf204b9ea86cccccf7164cb38470586`. Contract 012 carries the full
+  `@inflatable-cookie/poodle-svelte@0.5.0` from the public registry; the
+  adapter's published peer is the optional range `>=0.5.0 <0.6` (floor raised
+  2026-11-26). Its Rust crates now use tag `v0.5.0` at
+  `70bf2e050ad8eb2f179fbcf69ee26aeee6a637d7`. Contract 012 carries the full
   checkpoint.
 - Superseded: five-tarball preview artifact set
   `39f08c04fa2579ae709db412c28221c04f22b89f09e633cef93764e5d49f8c74`, the

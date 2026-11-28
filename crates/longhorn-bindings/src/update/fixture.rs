@@ -40,7 +40,7 @@ pub fn render() -> Result<String, Box<dyn Error>> {
         installed_version: "1.2.9".into(),
         availability: UpdateAvailabilityProjection::ManagedElsewhere {
             version: "1.3.0".into(),
-            manager: InstallManager::HomebrewCask,
+            manager: InstallManager::HomebrewFormula,
         },
         deferral: None,
         progress: UpdateProgressProjection::Idle,
