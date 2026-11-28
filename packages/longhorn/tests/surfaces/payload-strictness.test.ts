@@ -156,6 +156,29 @@ describe("Surface mutation correlation", () => {
     }
   });
 
+  test("correlates to the id it dispatched, not to the caller's later edit", async () => {
+    for (const [replyId, outcome] of [
+      ["request:mine", "accepted"],
+      ["request:other", "refused"],
+    ] as const) {
+      const deferred = Promise.withResolvers<SurfaceMutationResponse>();
+      const client = new SurfaceClient({
+        listen: async () => () => {},
+        invoke: () => deferred.promise,
+      });
+      const held = { ...request };
+      const pending = client.mutate(held);
+      held.request_id = "request:other";
+      const reply = committed(replyId);
+      deferred.resolve(reply);
+      if (outcome === "accepted") {
+        await expect(pending).resolves.toBe(reply);
+      } else {
+        await expect(pending).rejects.toMatchObject({ code: "uncorrelated_response" });
+      }
+    }
+  });
+
   test("refuses a reply for another request", async () => {
     for (const reply of [committed("request:other"), rejected("request:other")]) {
       await expect(answering(reply).mutate(request)).rejects.toMatchObject({

@@ -240,8 +240,9 @@ authority, and derives that strictness from it.** Concretely:
   revision to match the document revision before applying it. Surface mutation
   receipts and rejections, transfer and Surface-transfer completions, sessions
   and aborts, and every command catalogue, availability, keymap request and
-  reply are checked to their leaves. The Surface client refuses a mutation reply
-  that does not echo the request id.
+  reply are checked to their leaves. A hole in a command, settings or Surface
+  array is refused like any other invalid member. The Surface client refuses a
+  mutation reply that does not echo the request id it dispatched.
 - **Opaque identifiers follow one generated rule.** Rust declares the
   characters and byte bound, and the bindings emit them once as
   `OPAQUE_ID_RULE`. The bridge, command, config, history, native-content,

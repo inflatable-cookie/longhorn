@@ -43,13 +43,15 @@ export class SurfaceClient {
 
   async mutate(request: SurfaceMutationRequest): Promise<SurfaceMutationResponse> {
     assertValidSurfaceMutationCommand(request.command);
+    // The caller keeps the request, so hold the id that was dispatched.
+    const dispatched = request.request_id;
     const value = await this.#transport.invoke(SURFACE_MUTATE_COMMAND, {
       request,
     });
     assertValidSurfaceMutationResponse(value);
     const echoed =
       value.status === "committed" ? value.receipt.request_id : value.rejection.request_id;
-    if (echoed !== request.request_id) {
+    if (echoed !== dispatched) {
       throw new SurfaceProtocolValidationError("uncorrelated_response", value);
     }
     return value;
