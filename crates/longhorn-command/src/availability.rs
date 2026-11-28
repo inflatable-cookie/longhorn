@@ -7,7 +7,8 @@ use crate::{CommandContextRevision, CommandRegistryGeneration};
 
 /// Maximum UTF-8 bytes in optional command availability or outcome detail.
 pub const MAXIMUM_COMMAND_DIAGNOSTIC_BYTES: usize = 4_096;
-const HARD_MAXIMUM_AVAILABILITY_RECORDS: usize = 65_536;
+/// Maximum records in one command availability snapshot.
+pub const MAXIMUM_COMMAND_AVAILABILITY_RECORDS: usize = 65_536;
 
 /// Bounded nonempty consumer-owned diagnostic text.
 #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
@@ -297,7 +298,7 @@ impl<'de> Deserialize<'de> for CommandAvailabilitySnapshot {
         D: Deserializer<'de>,
     {
         let wire = CommandAvailabilitySnapshotWire::deserialize(deserializer)?;
-        if wire.records.len() > HARD_MAXIMUM_AVAILABILITY_RECORDS {
+        if wire.records.len() > MAXIMUM_COMMAND_AVAILABILITY_RECORDS {
             return Err(de::Error::custom(
                 "command availability snapshot exceeds the hard record limit",
             ));

@@ -9,6 +9,9 @@ use crate::{
     CommandArgumentSchema, CommandRegistryError, CommandRegistryErrorCode, error::registry_error,
 };
 
+/// Maximum UTF-8 bytes in one command search keyword.
+pub const MAXIMUM_COMMAND_KEYWORD_BYTES: usize = 65_536;
+
 /// Bounded consumer-owned search keyword or phrase.
 #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 #[cfg_attr(feature = "bindings", derive(ts_rs::TS))]
@@ -16,8 +19,6 @@ use crate::{
 pub struct CommandKeyword(String);
 
 impl CommandKeyword {
-    const HARD_MAXIMUM_BYTES: usize = 65_536;
-
     /// Validates and constructs a keyword.
     pub fn new(value: impl Into<String>) -> Result<Self, CommandRegistryError> {
         let value = value.into();
@@ -27,13 +28,13 @@ impl CommandKeyword {
                 "command keyword is empty",
             ));
         }
-        if value.len() > Self::HARD_MAXIMUM_BYTES {
+        if value.len() > MAXIMUM_COMMAND_KEYWORD_BYTES {
             return Err(registry_error(
                 CommandRegistryErrorCode::TextTooLong,
                 format!(
                     "command keyword contains {} bytes; hard maximum is {}",
                     value.len(),
-                    Self::HARD_MAXIMUM_BYTES
+                    MAXIMUM_COMMAND_KEYWORD_BYTES
                 ),
             ));
         }

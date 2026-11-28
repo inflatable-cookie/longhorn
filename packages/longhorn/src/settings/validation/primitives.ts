@@ -1,4 +1,12 @@
-import { checkWireFields, readWireRecord, wireVariantFields } from "../../core/record.ts";
+import { isOpaqueId } from "../../core/identifiers.ts";
+import {
+  checkWireFields,
+  hasHole,
+  readWireRecord,
+  signed32,
+  unsigned32,
+  wireVariantFields,
+} from "../../core/record.ts";
 import {
   SETTINGS_VARIANT_FIELDS,
   SETTINGS_VARIANT_FIELDS_DISCRIMINANTS,
@@ -11,14 +19,6 @@ import {
 import type { SettingsOpaqueValue } from "../generated/protocol.ts";
 import { incompatible } from "./error.ts";
 import type { SettingsProtocolValidationCode } from "./error.ts";
-
-/**
- * Kept under its original name so the twenty call sites do not churn, but the
- * value is now the Rust `SettingsLimits::HARD_MAXIMUM_OPAQUE_VALUE_BYTES`
- * rather than a literal that happened to match it.
- */
-export const HARD_MAXIMUM_OPAQUE_VALUE_BYTES: number = SETTINGS_HARD_MAXIMUM_OPAQUE_VALUE_BYTES;
-const OPAQUE_ID = /^[a-z0-9][a-z0-9._:/-]{0,254}$/;
 
 export function authority(value: unknown): void {
   const valueRecord = record(value, SETTINGS_FIELDS.SettingsAuthorityExpectation);
@@ -35,7 +35,9 @@ export function optionalOpaque(value: unknown, maximum: number): void {
 
 export function opaque(value: unknown, maximum: number): asserts value is SettingsOpaqueValue {
   const envelope = record(value, SETTINGS_FIELDS.SettingsOpaqueValue);
-  positive(envelope.codecVersion, "invalid_opaque_value");
+  if (!unsigned32(envelope.codecVersion) || envelope.codecVersion === 0) {
+    incompatible("invalid_opaque_value", envelope.codecVersion);
+  }
   let encoded: string | undefined;
   try {
     encoded = JSON.stringify(envelope);
@@ -46,13 +48,13 @@ export function opaque(value: unknown, maximum: number): asserts value is Settin
     incompatible("invalid_opaque_value", value);
   }
   const bytes = new TextEncoder().encode(encoded).byteLength;
-  if (bytes > maximum || bytes > HARD_MAXIMUM_OPAQUE_VALUE_BYTES) {
+  if (bytes > maximum || bytes > SETTINGS_HARD_MAXIMUM_OPAQUE_VALUE_BYTES) {
     incompatible("opaque_value_too_large", bytes);
   }
 }
 
-export function definition(value: unknown): void {
-  const valueRecord = record(value);
+export function definition(value: unknown, allowed: ReadonlyArray<string>): void {
+  const valueRecord = record(value, allowed);
   identity(valueRecord.id);
   identity(valueRecord.moduleId);
 }
@@ -62,7 +64,7 @@ export function arraysOfIdentities(...values: Array<unknown>): void {
 }
 
 export function identity(value: unknown): asserts value is string {
-  if (typeof value !== "string" || !OPAQUE_ID.test(value)) {
+  if (!isOpaqueId(value)) {
     incompatible("invalid_identity", value);
   }
 }
@@ -95,8 +97,8 @@ export function boolean(value: unknown): void {
   }
 }
 
-export function integer(value: unknown): void {
-  if (typeof value !== "number" || !Number.isSafeInteger(value)) {
+export function order(value: unknown): void {
+  if (!signed32(value)) {
     incompatible("invalid_shape", value);
   }
 }
@@ -119,15 +121,15 @@ export function boundedArray(
   maximum: number,
   code: SettingsProtocolValidationCode,
 ): Array<unknown> {
-  const values = array(value);
-  if (values.length > maximum) {
-    incompatible(code, values.length);
+  // Bounds land before work: an oversized list is refused unread.
+  if (Array.isArray(value) && value.length > maximum) {
+    incompatible(code, value.length);
   }
-  return values;
+  return array(value);
 }
 
 export function array(value: unknown): Array<unknown> {
-  if (!Array.isArray(value)) {
+  if (!Array.isArray(value) || hasHole(value)) {
     incompatible("invalid_shape", value);
   }
   return value;

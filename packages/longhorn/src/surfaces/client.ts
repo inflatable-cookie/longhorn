@@ -5,6 +5,7 @@ import type {
   EventTransport,
 } from "@inflatable-cookie/longhorn/core";
 
+import { wireCopy } from "../core/wire-copy.ts";
 import type {
   SurfaceMutationRequest,
   SurfaceMutationResponse,
@@ -15,6 +16,7 @@ import {
   assertValidSurfaceMutationCommand,
   assertValidSurfaceMutationResponse,
   assertValidSurfaceSnapshot,
+  SurfaceProtocolValidationError,
 } from "./validation.ts";
 
 export const SURFACE_SNAPSHOT_COMMAND = "longhorn_surfaces_snapshot";
@@ -42,10 +44,19 @@ export class SurfaceClient {
 
   async mutate(request: SurfaceMutationRequest): Promise<SurfaceMutationResponse> {
     assertValidSurfaceMutationCommand(request.command);
+    // The caller keeps its object and a transport may serialize later, so send
+    // a copy taken now and correlate against the id it was sent with.
+    const dispatched = wireCopy(request);
+    const requestId = dispatched.request_id;
     const value = await this.#transport.invoke(SURFACE_MUTATE_COMMAND, {
-      request,
+      request: dispatched,
     });
     assertValidSurfaceMutationResponse(value);
+    const echoed =
+      value.status === "committed" ? value.receipt.request_id : value.rejection.request_id;
+    if (echoed !== requestId) {
+      throw new SurfaceProtocolValidationError("uncorrelated_response", value);
+    }
     return value;
   }
 

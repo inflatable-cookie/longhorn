@@ -1,0 +1,1 @@
+`SurfaceClient.mutate` hands the transport a copy of the request taken at dispatch, and rejects a reply whose `request_id` differs from the one it dispatched, with the new `SurfaceProtocolValidationError` code `uncorrelated_response`. Migration: echo the request id from custom transports, and handle the new code in exhaustive matches.
