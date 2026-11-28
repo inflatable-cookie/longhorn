@@ -10,7 +10,7 @@ import {
   assertValidSettingsScopeSnapshot,
 } from "../../src/settings/index.ts";
 import { expectStrict } from "../corruption.ts";
-import { fixture, registry } from "./support.ts";
+import { fixture, registry, snapshot } from "./support.ts";
 
 // The consumer owns what is inside an opaque envelope.
 const options = { raw: (path: string) => /\.value$/.test(path) };
@@ -20,6 +20,22 @@ function withModule(id: string): () => void {
     const value = registry();
     value.modules[0]!.id = id;
     assertValidSettingsRegistrySnapshot(value);
+  };
+}
+
+function withOrder(order: number): () => void {
+  return () => {
+    const value = registry();
+    value.modules[0]!.order = order;
+    assertValidSettingsRegistrySnapshot(value);
+  };
+}
+
+function withCodec(codecVersion: number): () => void {
+  return () => {
+    const value = snapshot();
+    value.values[0]!.effective.codecVersion = codecVersion;
+    assertValidSettingsScopeSnapshot(value);
   };
 }
 
@@ -52,6 +68,17 @@ describe("settings payload strictness", () => {
         "incompatible settings protocol: unknown_field",
       );
     }
+  });
+
+  test("holds orders and codec versions to their Rust widths", () => {
+    expect(withOrder(-(2 ** 31))).not.toThrow();
+    expect(withOrder(2 ** 31 - 1)).not.toThrow();
+    for (const order of [2 ** 31, -(2 ** 31) - 1, 0.5]) {
+      expect(withOrder(order)).toThrow("incompatible settings protocol: invalid_shape");
+    }
+
+    expect(withCodec(2 ** 32 - 1)).not.toThrow();
+    expect(withCodec(2 ** 32)).toThrow("incompatible settings protocol: invalid_opaque_value");
   });
 
   test("admits exactly the identifiers Rust admits", () => {

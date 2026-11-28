@@ -62,3 +62,8 @@ export function unsigned32(value: unknown): value is number {
   const maximum = 0xff_ff_ff_ff;
   return unsignedInteger(value) && value <= maximum;
 }
+
+export function signed32(value: unknown): value is number {
+  const limit = 0x80_00_00_00;
+  return typeof value === "number" && Number.isInteger(value) && value >= -limit && value < limit;
+}

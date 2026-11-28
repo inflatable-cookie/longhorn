@@ -1,5 +1,11 @@
 import { isOpaqueId } from "../../core/identifiers.ts";
-import { checkWireFields, readWireRecord, wireVariantFields } from "../../core/record.ts";
+import {
+  checkWireFields,
+  readWireRecord,
+  signed32,
+  unsigned32,
+  wireVariantFields,
+} from "../../core/record.ts";
 import {
   SETTINGS_VARIANT_FIELDS,
   SETTINGS_VARIANT_FIELDS_DISCRIMINANTS,
@@ -28,7 +34,9 @@ export function optionalOpaque(value: unknown, maximum: number): void {
 
 export function opaque(value: unknown, maximum: number): asserts value is SettingsOpaqueValue {
   const envelope = record(value, SETTINGS_FIELDS.SettingsOpaqueValue);
-  positive(envelope.codecVersion, "invalid_opaque_value");
+  if (!unsigned32(envelope.codecVersion) || envelope.codecVersion === 0) {
+    incompatible("invalid_opaque_value", envelope.codecVersion);
+  }
   let encoded: string | undefined;
   try {
     encoded = JSON.stringify(envelope);
@@ -88,8 +96,8 @@ export function boolean(value: unknown): void {
   }
 }
 
-export function integer(value: unknown): void {
-  if (typeof value !== "number" || !Number.isSafeInteger(value)) {
+export function order(value: unknown): void {
+  if (!signed32(value)) {
     incompatible("invalid_shape", value);
   }
 }
@@ -123,7 +131,9 @@ export function array(value: unknown): Array<unknown> {
   if (!Array.isArray(value)) {
     incompatible("invalid_shape", value);
   }
-  return value;
+  // `forEach` skips a hole. A copy holds `undefined` there, which every item
+  // check refuses.
+  return Array.from(value);
 }
 
 export function record(value: unknown, allowed?: ReadonlyArray<string>): Record<string, unknown> {

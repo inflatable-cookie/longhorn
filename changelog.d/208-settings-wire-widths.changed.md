@@ -1,0 +1,1 @@
+Settings validators refuse sparse arrays, an `order` outside the `i32` range and a `codecVersion` above the `u32` range. Migration: custom settings ports and hand-built commands must send dense arrays and values Rust can decode.

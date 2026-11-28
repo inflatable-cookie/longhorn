@@ -2,6 +2,7 @@ import { isOpaqueId, matchesDomainIdRule } from "../core/identifiers.ts";
 import {
   checkWireFields,
   readWireRecord,
+  signed32,
   unsigned32,
   unsignedInteger,
   wireVariantFields,
@@ -122,7 +123,7 @@ export function assertValidTransferCommitSelector(
 export function assertValidTransferScreenPoint(
   value: unknown,
 ): asserts value is { x: number; y: number } {
-  assertFields(record(value, TRANSFER_SCREEN_POINT_FIELDS), { x: isSigned32, y: isSigned32 });
+  assertFields(record(value, TRANSFER_SCREEN_POINT_FIELDS), { x: signed32, y: signed32 });
 }
 
 export function assertValidTransferAbort(value: unknown): asserts value is TransferAbort {
@@ -314,11 +315,6 @@ function isBoolean(value: unknown): boolean {
 
 function isDomainId(value: unknown): boolean {
   return matchesDomainIdRule(value, BRIDGE_DOMAIN_ID_RULE);
-}
-
-function isSigned32(value: unknown): boolean {
-  const limit = 0x80_00_00_00;
-  return Number.isInteger(value) && Number(value) >= -limit && Number(value) < limit;
 }
 
 function isNullableUnsigned32(value: unknown): boolean {
