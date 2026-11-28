@@ -55,7 +55,7 @@ describe("verify-host-protocol", () => {
     );
     await writeFile(
       join(root, "packages", "sample", "src", "index.ts"),
-      `export const CMD = "longhorn_sample_ping";\nexport const EV = "longhorn://sample/changed";\n`,
+      `export const CMD = "longhorn_sample_ping"; transport.invoke(CMD, {});\nexport const EV = "longhorn://sample/changed";\n`,
     );
 
     const report = verifyHostProtocol(root, emptySeams);
@@ -63,7 +63,7 @@ describe("verify-host-protocol", () => {
     expect(report.rustEvents).toBe(1);
   });
 
-  test("still scans TypeScript tests/ files as renderer protocol references", async () => {
+  test("ignores TypeScript tests/ files as renderer protocol references", async () => {
     const root = await fixtureRepo();
     await writeFile(
       join(root, "crates", "longhorn-tauri-sample", "src", "lib.rs"),
@@ -79,6 +79,13 @@ describe("verify-host-protocol", () => {
       `export const CMD = "longhorn_sample_ping";\nexport const PHANTOM = "longhorn_sample_missing";\n`,
     );
 
+    expect(() => verifyHostProtocol(root, emptySeams)).toThrow(
+      /Rust command with no renderer wiring/,
+    );
+    await writeFile(
+      join(root, "packages", "sample", "src", "view.svelte"),
+      `<script>const CMD = "longhorn_sample_ping"; const BAD = "longhorn_sample_missing";</script>`,
+    );
     expect(() => verifyHostProtocol(root, emptySeams)).toThrow(
       /renderer invokes command with no Rust implementation and no seam: longhorn_sample_missing/,
     );
@@ -123,4 +130,25 @@ describe("verify-host-protocol", () => {
       /event listed in both seamEvents and seamEventsRustOnly/,
     );
   });
+});
+
+test("compares Tauri argument keys including camelCase and Svelte invokes", async () => {
+  const root = await fixtureRepo();
+  await writeFile(
+    join(root, "crates", "longhorn-tauri-sample", "src", "lib.rs"),
+    `#[tauri::command]\npub fn longhorn_sample_ping(session_id: String) {}`,
+  );
+  const view = join(root, "packages", "sample", "src", "view.svelte");
+  await writeFile(
+    view,
+    `<script lang="ts">const CMD = "longhorn_sample_ping"; transport.invoke(CMD, { sessionId });</script>`,
+  );
+  expect(verifyHostProtocol(root, emptySeams).outcome).toBe("pass");
+  await writeFile(
+    view,
+    `<script lang="ts">const CMD = "longhorn_sample_ping"; transport.invoke(CMD, { session_id });</script>`,
+  );
+  expect(() => verifyHostProtocol(root, emptySeams)).toThrow(
+    /missing \[sessionId\], unexpected \[session_id\]/,
+  );
 });

@@ -1,7 +1,9 @@
-// Reproduces g02.036 L1 in a disposable provider-free source consumer.
+// Pinned historical g02.036 L1 acceptance runner, not a living proof.
+// Reproduces the acceptance in a disposable provider-free source consumer.
 // Resolved paths stay process-local; the receipt contains symbolic keys only.
 
 import { run, sha256 } from "./proof-support.ts";
+import { withProofCleanup } from "./proof-cleanup.ts";
 import { copyFile, readFile, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 
@@ -35,14 +37,13 @@ if (swallowtailHead !== SWALLOWTAIL_SHA) {
 await run(["git", "merge-base", "--is-ancestor", LONGHORN_BASE, longhornHead], longhornRoot);
 
 const sourceGraphBefore = await sourceGraphDigests(longhornRoot, swallowtailRoot);
-const first = await stagingDirectory("longhorn-agent-tool-dispatch");
-const second = await stagingDirectory("longhorn-agent-tool-dispatch-repeat");
-// Private final Cargo outputs for both throwaway consumers, on external build
-// scratch. The intermediates keep the build directory each exec lease supplies.
-const buildScratch = await taskScratch("longhorn-agent-tool-dispatch-source-consumer");
-let receipt: Record<string, unknown> | undefined;
-
-try {
+const receipt = await withProofCleanup(async (register) => {
+  const first = await stagingDirectory("longhorn-agent-tool-dispatch");
+  register(() => rm(first, { recursive: true, force: true }));
+  const second = await stagingDirectory("longhorn-agent-tool-dispatch-repeat");
+  register(() => rm(second, { recursive: true, force: true }));
+  const buildScratch = await taskScratch("longhorn-agent-tool-dispatch-source-consumer");
+  register(() => buildScratch.dispose());
   const firstEvidence = await prepare(first);
   const secondEvidence = await prepare(second);
   if (
@@ -75,7 +76,7 @@ try {
   await cleanHead(longhornRoot, "AGENT_LONGHORN_REPO");
   await cleanHead(swallowtailRoot, "AGENT_PROJECTS_ROOT/swallowtail");
 
-  receipt = {
+  return {
     schema: "longhorn.agent-tool-dispatch-source-consumer-receipt.v1",
     outcome: "pass",
     sources: {
@@ -101,17 +102,9 @@ try {
       consecutiveCleanRuns: CLEAN_RUNS,
     },
     sourceGraphsUnchanged: true,
-    temporaryFixtureRemoved: true,
   };
-} finally {
-  await rm(first, { recursive: true, force: true });
-  await rm(second, { recursive: true, force: true });
-  await buildScratch.dispose();
-}
-if (!receipt) {
-  throw new Error("fixture completed without a receipt");
-}
-console.log(JSON.stringify(receipt, null, 2));
+});
+console.log(JSON.stringify({ ...receipt, temporaryFixtureRemoved: true }, null, 2));
 
 async function prepare(directory: string) {
   // The real `target/` directory keeps every lease on this throwaway consumer

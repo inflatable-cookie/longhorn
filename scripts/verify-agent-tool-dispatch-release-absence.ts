@@ -1,3 +1,4 @@
+import { archiveMarkerHits } from "./archive-marker-scan.ts";
 import { requireValue } from "./proof-support.ts";
 // Proves contract 023's independent default/release graph. The production
 // dispatcher must not import or embed contract 022's developer app-control
@@ -67,19 +68,38 @@ try {
     throw new Error(`expected one dispatcher rlib, found ${archives.length}`);
   }
   const bytes = await readFile(requireValue(archives[0], "archives[0]"));
-  const hits = forbidden.filter((marker) => bytes.includes(marker));
+  const hits = archiveMarkerHits(bytes, forbidden);
   if (hits.length > 0) {
     throw new Error(`release dispatcher contains contract 022 markers: ${hits.join(", ")}`);
   }
 
-  const positiveControl = await readFile(
-    join(repoRoot, "crates", DEV_CONTROL, "src", "lib.rs"),
-    "utf8",
+  // Exercise the same binary scan against the actual control crate's rlib.
+  const controlBuild = await run(
+    rustExec(
+      privateCargoCommand(scanRoot, [
+        "cargo",
+        "build",
+        "-p",
+        DEV_CONTROL,
+        "--release",
+        "--locked",
+        "--lib",
+        "--message-format=json",
+      ]),
+      { manifestPath: join(repoRoot, "Cargo.toml"), profile: "release" },
+    ),
+    repoRoot,
   );
+  const controlArchives = libraryArchives(controlBuild, DEV_CONTROL);
+  if (controlArchives.length !== 1) {
+    throw new Error(`expected one control rlib, found ${controlArchives.length}`);
+  }
+  const positiveControl = await readFile(requireValue(controlArchives[0], "control archive"));
   const positiveMarkers = ["ControlHandler", "EvaluateRequest", "CommandRequest"];
-  const missingPositive = positiveMarkers.filter((marker) => !positiveControl.includes(marker));
+  const foundPositive = archiveMarkerHits(positiveControl, positiveMarkers);
+  const missingPositive = positiveMarkers.filter((marker) => !foundPositive.includes(marker));
   if (missingPositive.length > 0) {
-    throw new Error(`contract 022 positive control is stale: ${missingPositive.join(", ")}`);
+    throw new Error(`contract 022 rlib positive control is stale: ${missingPositive.join(", ")}`);
   }
 
   console.log(

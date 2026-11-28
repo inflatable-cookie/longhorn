@@ -1,9 +1,9 @@
 import { requireValue } from "./proof-support.ts";
 // Fails when Longhorn code gains direct knowledge of another repository.
 //
-// The rule is narrow and structural: no file may reach into a sibling checkout
-// that is not a declared dependency, whether by absolute path, by `../name`
-// from the repository root, or by a `*_REPO` environment override.
+// The structural checks cover projects/ and /Volumes/ checkout paths, joins
+// from known root variables, and *_REPO environment overrides. Other ways of
+// constructing paths need separate review; this is not a full code parser.
 //
 // Consumer *names* are deliberately not checked. A test graph shaped like a
 // real application, or an example named for the topology it exercises, is
@@ -21,7 +21,7 @@ import { requireValue } from "./proof-support.ts";
 import { readdir, readFile } from "node:fs/promises";
 import { join, relative, resolve } from "node:path";
 
-const repoRoot = resolve(import.meta.dir, "..");
+const defaultRepoRoot = resolve(import.meta.dir, "..");
 
 const ALLOWED_EXTERNAL_FIXTURES = new Set([
   "scripts/verify-agent-tool-dispatch-source-consumer.ts",
@@ -53,110 +53,121 @@ const SCANNED = ["crates", "packages", "scripts", "examples", "prototypes", "fix
 const EXTENSIONS = new Set([".ts", ".tsx", ".svelte", ".rs", ".json", ".toml", ".sh"]);
 
 type Finding = { file: string; line: number; detail: string; text: string };
-const findings: Array<Finding> = [];
+export async function verifyConsumerIsolation(repoRoot = defaultRepoRoot) {
+  const findings: Array<Finding> = [];
 
-for (const directory of SCANNED) {
-  await scan(join(repoRoot, directory));
-}
-
-if (findings.length > 0) {
-  const lines = findings.map(
-    ({ file, line, detail, text }) => `  ${file}:${line} ${detail} — ${text}`,
-  );
-  console.error(
-    `Longhorn keeps no code with direct knowledge of another repository.\n\n${lines.join("\n")}\n\n` +
-      "A name is vocabulary and is fine; a path is not. If the repository is a\n" +
-      "dependency rather than a consumer, add it to DEPENDENCIES in this file.",
-  );
-  process.exit(1);
-}
-
-console.log(
-  JSON.stringify(
-    {
-      schema: "longhorn.consumer-isolation.v1",
-      outcome: "pass",
-      scanned: SCANNED,
-      dependencies: [...DEPENDENCIES],
-    },
-    null,
-    2,
-  ),
-);
-
-async function scan(directory: string): Promise<void> {
-  let entries;
-  try {
-    entries = await readdir(directory, { withFileTypes: true });
-  } catch {
-    return;
+  for (const directory of SCANNED) {
+    await scan(join(repoRoot, directory));
   }
-  for (const entry of entries) {
-    if (SKIPPED.has(entry.name)) {
-      continue;
-    }
-    const path = join(directory, entry.name);
-    if (entry.isDirectory()) {
-      await scan(path);
-      continue;
-    }
-    const extension = entry.name.slice(entry.name.lastIndexOf("."));
-    if (!EXTENSIONS.has(extension)) {
-      continue;
-    }
-    // this file quotes the patterns it forbids
-    if (path === import.meta.path) {
-      continue;
-    }
 
-    inspect(relative(repoRoot, path), await readFile(path, "utf8"));
+  if (findings.length > 0) {
+    const lines = findings.map(
+      ({ file, line, detail, text }) => `  ${file}:${line} ${detail} — ${text}`,
+    );
+    throw new Error(
+      `Longhorn keeps no code with direct knowledge of another repository.\n\n${lines.join("\n")}\n\n` +
+        "A name is vocabulary and is fine; a path is not. If the repository is a\n" +
+        "dependency rather than a consumer, add it to DEPENDENCIES in this file.",
+    );
   }
-}
 
-function inspect(file: string, source: string): void {
-  if (ALLOWED_EXTERNAL_FIXTURES.has(file)) {
-    return;
-  }
-  record(file, source, /process\.env\.([A-Z0-9_]+)_REPO\b/g, (match) =>
-    DEPENDENCIES.has(requireValue(match[1], "match[1]").toLowerCase().replaceAll("_", "-"))
-      ? null
-      : "takes a sibling-repository environment override",
-  );
+  return {
+    schema: "longhorn.consumer-isolation.v1",
+    outcome: "pass",
+    scanned: SCANNED,
+    dependencies: [...DEPENDENCIES],
+  };
 
-  // `../name` from the repository root, and absolute paths into a checkout
-  record(file, source, /\bprojects\/([a-z0-9-]+)\//g, (match) =>
-    match[1] === SELF || DEPENDENCIES.has(requireValue(match[1], "match[1]"))
-      ? null
-      : "hardcodes a path into another checkout",
-  );
+  async function scan(directory: string): Promise<void> {
+    const entries = await readdir(directory, { withFileTypes: true });
+    for (const entry of entries) {
+      if (SKIPPED.has(entry.name)) {
+        continue;
+      }
+      const path = join(directory, entry.name);
+      if (entry.isDirectory()) {
+        await scan(path);
+        continue;
+      }
+      const extension = entry.name.slice(entry.name.lastIndexOf("."));
+      if (!EXTENSIONS.has(extension)) {
+        continue;
+      }
+      // this file quotes the patterns it forbids
+      if (path === import.meta.path) {
+        continue;
+      }
 
-  record(
-    file,
-    source,
-    /\b(?:resolve|join)\(\s*(?:repoRoot|longhornRoot)\s*,\s*["'`]\.\.\/([a-z0-9-]+)/g,
-    (match) =>
-      DEPENDENCIES.has(requireValue(match[1], "match[1]")) ? null : "resolves a sibling checkout",
-  );
-}
-
-function record(
-  file: string,
-  source: string,
-  pattern: RegExp,
-  classify: (match: RegExpExecArray) => string | null,
-): void {
-  pattern.lastIndex = 0;
-  let match: RegExpExecArray | null;
-  while ((match = pattern.exec(source)) !== null) {
-    const detail = classify(match);
-    if (detail === null) {
-      continue;
+      inspect(relative(repoRoot, path), await readFile(path, "utf8"));
     }
-    findings.push({
-      file,
-      line: source.slice(0, match.index).split("\n").length,
-      detail,
-      text: match[0].trim(),
+  }
+
+  function inspect(file: string, source: string): void {
+    if (ALLOWED_EXTERNAL_FIXTURES.has(file)) {
+      return;
+    }
+    record(file, source, /(?:process|Bun)\.env\.([A-Z0-9_]+)_REPO\b/g, (match) =>
+      DEPENDENCIES.has(requireValue(match[1], "match[1]").toLowerCase().replaceAll("_", "-"))
+        ? null
+        : "takes a sibling-repository environment override",
+    );
+
+    // Checkouts under projects/ or a volume: classify the checkout name,
+    // not the final source-directory segment. Volume scratch is not a checkout.
+    record(file, source, /\bprojects\/([a-z0-9-]+)\//g, (match) =>
+      match[1] === SELF || DEPENDENCIES.has(requireValue(match[1], "checkout"))
+        ? null
+        : "hardcodes a path into another checkout",
+    );
+    record(file, source, /\/Volumes\/[^/\s"'`]+\/([^\s"'`]+)/g, (match) => {
+      const segments = requireValue(match[1], "volume path").split("/");
+      const root = segments[0];
+      if (root === "scratch") {
+        return null;
+      }
+      const checkout = root === "projects" || root === "worktrees" ? segments[1] : root;
+      return checkout === SELF || (checkout !== undefined && DEPENDENCIES.has(checkout))
+        ? null
+        : "hardcodes a path into another checkout";
     });
+
+    record(
+      file,
+      source,
+      /\b(?:resolve|join)\(\s*(?:repoRoot|longhornRoot|repositoryRoot|root)\s*,\s*["'`]\.\.(?:\/|["'`]\s*,\s*["'`])([a-z0-9-]+)/g,
+      (match) =>
+        DEPENDENCIES.has(requireValue(match[1], "match[1]")) ? null : "resolves a sibling checkout",
+    );
+  }
+
+  function record(
+    file: string,
+    source: string,
+    pattern: RegExp,
+    classify: (match: RegExpExecArray) => string | null,
+  ): void {
+    pattern.lastIndex = 0;
+    let match: RegExpExecArray | null;
+    while ((match = pattern.exec(source)) !== null) {
+      const detail = classify(match);
+      if (detail === null) {
+        continue;
+      }
+      findings.push({
+        file,
+        line: source.slice(0, match.index).split("\n").length,
+        detail,
+        text: match[0].trim(),
+      });
+    }
+  }
+}
+
+if (import.meta.main) {
+  try {
+    console.log(JSON.stringify(await verifyConsumerIsolation(), null, 2));
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exit(1);
   }
 }

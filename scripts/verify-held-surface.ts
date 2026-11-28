@@ -1,3 +1,8 @@
+import {
+  checkHeldCrates,
+  checkHeldSelection,
+  hasRetainedDeclaration,
+} from "./held-surface-declarations.ts";
 import { requireValue } from "./proof-support.ts";
 import { readdir, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
@@ -13,11 +18,22 @@ const statuses = new Set(["held-for-consumer", "planning-evidence"]);
 
 const rows = [
   ...register.matchAll(
-    /^\| ([^|]+) \| (held-for-consumer|planning-evidence) \| ([^|]+) \| ([^|]+) \|$/gm,
+    /^\| ([^|]+) \| (held-for-consumer|planning-evidence) \| ([^|]+) \| ([^|]+) \| ([^|]+) \|$/gm,
   ),
 ];
 if (rows.length === 0) {
   throw new Error("held-surface register has no parseable held rows");
+}
+const registerSection = register.split("## Register")[1]?.split("## Assessed And Retained")[0];
+if (registerSection === undefined) {
+  throw new Error("held-surface register section missing");
+}
+const tableRows = registerSection
+  .split("\n")
+  .filter((line) => /^\|/.test(line))
+  .slice(2);
+if (tableRows.length !== rows.length) {
+  throw new Error("held-surface register has an unparseable row");
 }
 
 for (const row of rows) {
@@ -68,6 +84,7 @@ if (crateRoots.size === 0) {
 if (packageRoots.size === 0) {
   throw new Error("api-surface has no parseable package table");
 }
+const heldCrates = checkHeldCrates(rows, crateRoots);
 
 if (!/^\| Item \| Crate or package \| Why retained \| Evidence \| Reviewed \|$/m.test(register)) {
   throw new Error("held-surface register is missing the Assessed And Retained table header");
@@ -83,10 +100,10 @@ if (retained.length === 0) {
 const ignoredDirectories = new Set([".git", "node_modules", "target", "dist", ".svelte-kit"]);
 
 // The public surface lives in `src`, so an integration test under `tests/`
-// cannot keep a row alive once the item is gone; unit-test modules inside
-// `src` still count as text. A package's manifest counts because export
+// cannot keep a row alive once the item is gone; inline test modules are
+// excluded too. A package's manifest counts because export
 // subpaths are surface.
-async function treeText(roots: ReadonlyArray<string>): Promise<string> {
+async function treeText(roots: ReadonlyArray<string>): Promise<Array<string>> {
   const chunks: Array<string> = [];
   async function walk(root: string, relative: string): Promise<void> {
     const entries = await readdir(join(repoRoot, root, relative), { withFileTypes: true });
@@ -113,30 +130,10 @@ async function treeText(roots: ReadonlyArray<string>): Promise<string> {
     }
     await walk(root, "");
   }
-  return chunks.join("\n");
+  return chunks;
 }
 
-// `TransferAbort.retryable` and `DocumentFormat::Toml` name one declaration in
-// a larger type, and `native_platform_directory_fact*` names a family, so the
-// searchable needle is the last path segment without a trailing glob or slash.
-function needleFor(token: string): string {
-  const stripped = token
-    .trim()
-    .replace(/^\.\//, "")
-    .replace(/[*/]+$/, "");
-  // `./package.json` is a file name, not a member access.
-  if (/^[\w-]+\.(?:json|ts|js|md|svelte)$/.test(stripped)) {
-    return stripped;
-  }
-  const member = stripped.includes("::")
-    ? requireValue(stripped.split("::").at(-1), 'stripped.split("::").at(-1)')
-    : stripped.includes(".")
-      ? requireValue(stripped.split(".").at(-1), 'stripped.split(".").at(-1)')
-      : stripped;
-  return requireValue(member.split("/").at(-1), 'member .split("/") .at(-1)').replace(/[*/]+$/, "");
-}
-
-const trees = new Map<string, string>();
+const trees = new Map<string, Array<string>>();
 
 function surfacePaths(ownerName: string, root: string): Array<string> {
   if (ownerName.startsWith("examples/")) {
@@ -211,13 +208,9 @@ for (const row of retained) {
   }
 
   for (const item of items) {
-    const needle = needleFor(item);
-    if (needle === "") {
-      throw new Error(`retained row has an empty item: ${itemCell.trim()}`);
-    }
-    if (!tree.includes(needle)) {
+    if (!tree.some((source) => hasRetainedDeclaration(source, item))) {
       throw new Error(
-        `retained item \`${item}\` (searching "${needle}") is not in ${ownerName}'s source (${paths.join(", ")}); ` +
+        `retained item \`${item}\` is not declared in ${ownerName}'s source (${paths.join(", ")}); ` +
           "if it was renamed or removed, update or delete its row in the same PR",
       );
     }
@@ -240,36 +233,7 @@ for (const row of rows) {
 
 // --- Held surface is not selectable -------------------------------------
 
-const heldCrates = ["longhorn-config-age", "longhorn-bridge"];
-const heldPackages: Array<string> = [];
-
-for (const crate of heldCrates) {
-  if (!api.includes(`\`${crate}\``)) {
-    throw new Error(`held crate missing from api-surface: ${crate}`);
-  }
-}
-for (const packageName of heldPackages) {
-  if (!api.includes(`\`${packageName}\``)) {
-    throw new Error(`held package missing from api-surface: ${packageName}`);
-  }
-}
-
-const selectionSection = requireValue(
-  selection.split("## Held Surface", 1)[0],
-  'selection.split("## Held Surface", 1)[0]',
-);
-const selectableBlock = selectionSection.split("## Add One System At A Time")[1] ?? "";
-for (const crate of heldCrates) {
-  if (crate === "longhorn-bridge") {
-    continue;
-  }
-  if (selectableBlock.includes(crate)) {
-    throw new Error(`held crate is presented as selectable in package-selection: ${crate}`);
-  }
-}
-if (selectableBlock.includes("supervision")) {
-  throw new Error("held bridge supervision is presented as selectable in package-selection");
-}
+const excludedSelections = checkHeldSelection(selection, rows);
 
 const heldSection = selection.split("## Held Surface")[1] ?? "";
 if (!heldSection.includes("../reference/held-surface.md")) {
@@ -287,7 +251,7 @@ console.log(
       rows: rows.length,
       retainedRows: retained.length,
       heldCrates,
-      heldPackages,
+      excludedSelections,
       selectableSurface: "excluded",
     },
     null,

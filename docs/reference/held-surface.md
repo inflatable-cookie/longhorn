@@ -28,7 +28,7 @@ Rules enforced by `scripts/verify-held-surface.ts`:
    [adoption guides](../guides/README.md); the guides link here instead.
 3. Awaits and Trigger name a consumer need or product choice, never a task
    or card ID.
-4. Moving a surface to selectable is a doc + gate change in one batch.
+4. Each held row names its excluded selection terms; moving one to selectable updates this register and the guide together.
 5. Every retained row names a crate or package from the generated API
    surface, or an example directory for example evidence, and every named
    item is still in that owner's source. A row outlives the item it records.
@@ -41,12 +41,12 @@ Rules enforced by `scripts/verify-held-surface.ts`:
 
 ## Register
 
-| Surface | Status | Awaits | Trigger |
-| --- | --- | --- | --- |
-| age encryption (`longhorn-config-age`, no `bindings` feature) | held-for-consumer | a consumer that needs encrypted backups | The host supplies an age identity provider. `AgeBackupEnvelopeReader` authenticates encrypted operational publication and mixed retention. For restore, config-age supplies the verified inner archive to `ConfigStore`. See [contract 004](../knowledge/contracts/004-configuration-storage-backup-and-recovery.md#backup-encryption). |
-| bridge contract machinery (`longhorn-bridge`: lifecycle machine, replay ledger, ordering, supervision, jobs) | held-for-consumer | a bridge consumer with a real service topology | the optional-server shape needs supervision or ordered delivery. Until then the Rust supervisor and TypeScript supervision client are implemented and covered by their contract tests. |
-| layout bounded replay (`BoundedLayoutReplayStore`, `apply_with_replay`) | planning-evidence | a host that needs replay at the mutation boundary | tested since the layout-suite port (2026-08-15); no production caller exists. Contract 002's absorbed layout section carries the mechanism. |
-| `MilestoneRetention` (backup retention age buckets) | planning-evidence | a retention product choice | contract 004 documents count/age tiers; milestone buckets are uncontracted. Contract or retire with the retention consumer. |
+| Surface | Status | Awaits | Trigger | Not selectable |
+| --- | --- | --- | --- | --- |
+| age encryption (`longhorn-config-age`, no `bindings` feature) | held-for-consumer | a consumer that needs encrypted backups | The host supplies an age identity provider. `AgeBackupEnvelopeReader` authenticates encrypted operational publication and mixed retention. For restore, config-age supplies the verified inner archive to `ConfigStore`. See [contract 004](../knowledge/contracts/004-configuration-storage-backup-and-recovery.md#backup-encryption). | `longhorn-config-age` |
+| bridge contract machinery (`longhorn-bridge`: lifecycle machine, replay ledger, ordering, supervision, jobs) | held-for-consumer | a bridge consumer with a real service topology | the optional-server shape needs supervision or ordered delivery. Until then the Rust supervisor and TypeScript supervision client are implemented and covered by their contract tests. | `lifecycle machine`, `replay ledger`, `ordering`, `supervision`, `jobs` |
+| layout bounded replay (`BoundedLayoutReplayStore`, `apply_with_replay`) | planning-evidence | a host that needs replay at the mutation boundary | tested since the layout-suite port (2026-08-15); no production caller exists. Contract 002's absorbed layout section carries the mechanism. | `BoundedLayoutReplayStore`, `apply_with_replay` |
+| `MilestoneRetention` (backup retention age buckets) | planning-evidence | a retention product choice | contract 004 documents count/age tiers; milestone buckets are uncontracted. Contract or retire with the retention consumer. | `MilestoneRetention` |
 
 Application update and licensing graduated from this register on 2026-08-15,
 when their crates, renderer surfaces, Tauri hosts and packaged proofs landed.
