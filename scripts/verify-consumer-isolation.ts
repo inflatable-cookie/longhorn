@@ -1,9 +1,9 @@
 import { requireValue } from "./proof-support.ts";
 // Fails when Longhorn code gains direct knowledge of another repository.
 //
-// The rule is narrow and structural: no file may reach into a sibling checkout
-// that is not a declared dependency, whether by absolute path, by `../name`
-// from the repository root, or by a `*_REPO` environment override.
+// The structural checks cover projects/ and /Volumes/ checkout paths, joins
+// from known root variables, and *_REPO environment overrides. Other ways of
+// constructing paths need separate review; this is not a full code parser.
 //
 // Consumer *names* are deliberately not checked. A test graph shaped like a
 // real application, or an example named for the topology it exercises, is
@@ -112,12 +112,24 @@ export async function verifyConsumerIsolation(repoRoot = defaultRepoRoot) {
         : "takes a sibling-repository environment override",
     );
 
-    // `../name` from the repository root, and absolute paths into a checkout
-    record(file, source, /(?:\bprojects\/|\/Volumes\/[^\s"'`]+\/)([a-z0-9-]+)\//g, (match) =>
-      match[1] === SELF || DEPENDENCIES.has(requireValue(match[1], "match[1]"))
+    // Checkouts under projects/ or a volume: classify the checkout name,
+    // not the final source-directory segment. Volume scratch is not a checkout.
+    record(file, source, /\bprojects\/([a-z0-9-]+)\//g, (match) =>
+      match[1] === SELF || DEPENDENCIES.has(requireValue(match[1], "checkout"))
         ? null
         : "hardcodes a path into another checkout",
     );
+    record(file, source, /\/Volumes\/[^/\s"'`]+\/([^\s"'`]+)/g, (match) => {
+      const segments = requireValue(match[1], "volume path").split("/");
+      const root = segments[0];
+      if (root === "scratch") {
+        return null;
+      }
+      const checkout = root === "projects" || root === "worktrees" ? segments[1] : root;
+      return checkout === SELF || (checkout !== undefined && DEPENDENCIES.has(checkout))
+        ? null
+        : "hardcodes a path into another checkout";
+    });
 
     record(
       file,

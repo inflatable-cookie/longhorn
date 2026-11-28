@@ -22,6 +22,14 @@ test("rejects common sibling path and environment forms and fails on unreadable 
       await writeFile(path, source);
       await expect(verifyConsumerIsolation(root)).rejects.toThrow();
     }
+    for (const source of [
+      'const x = "/Volumes/Work/projects/poodle/src/module.ts";',
+      'const x = "/Volumes/Work/projects/longhorn/src/module.ts";',
+      'const x = "/Volumes/Stash/scratch/nucleus/run";',
+    ]) {
+      await writeFile(path, source);
+      await expect(verifyConsumerIsolation(root)).resolves.toMatchObject({ outcome: "pass" });
+    }
     await rm(path);
     await rm(join(root, "fixtures"), { recursive: true });
     await expect(verifyConsumerIsolation(root)).rejects.toThrow();

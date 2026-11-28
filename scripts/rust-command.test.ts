@@ -787,10 +787,7 @@ describe("Scratch refusal rule", () => {
 
   test("accepts external scratch, judged by volume and not by TMPDIR", () => {
     expect(
-      scratchRefusal(
-        { path: ["", "Volumes", "Stash", "scratch", "nucleus", "run"].join("/"), device: 2 },
-        bootFacts,
-      ),
+      scratchRefusal({ path: "/Volumes/Stash/scratch/nucleus/run", device: 2 }, bootFacts),
     ).toBeNull();
   });
 

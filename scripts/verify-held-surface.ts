@@ -1,4 +1,8 @@
-import { checkHeldSelection, hasRetainedDeclaration } from "./held-surface-declarations.ts";
+import {
+  checkHeldCrates,
+  checkHeldSelection,
+  hasRetainedDeclaration,
+} from "./held-surface-declarations.ts";
 import { requireValue } from "./proof-support.ts";
 import { readdir, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
@@ -80,6 +84,7 @@ if (crateRoots.size === 0) {
 if (packageRoots.size === 0) {
   throw new Error("api-surface has no parseable package table");
 }
+const heldCrates = checkHeldCrates(rows, crateRoots);
 
 if (!/^\| Item \| Crate or package \| Why retained \| Evidence \| Reviewed \|$/m.test(register)) {
   throw new Error("held-surface register is missing the Assessed And Retained table header");
@@ -245,6 +250,7 @@ console.log(
       outcome: "pass",
       rows: rows.length,
       retainedRows: retained.length,
+      heldCrates,
       excludedSelections,
       selectableSurface: "excluded",
     },
