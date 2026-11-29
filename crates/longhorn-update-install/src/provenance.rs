@@ -17,8 +17,12 @@ use longhorn_update::{InstallLocation, InstallManager, InstallProvenance, classi
 /// safe.
 #[must_use]
 pub fn observe_install(executable: &Path) -> InstallLocation {
-    let mut location =
-        InstallLocation::unknown().with_executable_path(executable.to_string_lossy());
+    let resolved = executable
+        .canonicalize()
+        .ok()
+        .filter(|path| path.to_string_lossy().contains("/Cellar/"))
+        .unwrap_or_else(|| executable.to_path_buf());
+    let mut location = InstallLocation::unknown().with_executable_path(resolved.to_string_lossy());
 
     if let Some((manager, id)) = sandbox_identity(executable, |name| env::var(name).ok()) {
         return location.with_sandbox(manager, id);
@@ -195,6 +199,32 @@ mod tests {
         // Three levels up, but not a bundle.
         assert_eq!(macos_bundle(Path::new("/usr/local/bin/thing")), None);
         assert_eq!(macos_bundle(Path::new("/thing")), None);
+    }
+
+    #[test]
+    fn a_formula_link_resolves_to_its_keg() {
+        let root = tempfile::tempdir().unwrap();
+        let keg = root.path().join("Cellar/app/1/bin");
+        fs::create_dir_all(&keg).unwrap();
+        fs::write(keg.join("app"), b"binary").unwrap();
+        let link = root.path().join("app");
+        std::os::unix::fs::symlink(keg.join("app"), &link).unwrap();
+        assert_eq!(
+            detect_provenance(&link).manager(),
+            Some(InstallManager::HomebrewFormula)
+        );
+    }
+
+    #[test]
+    fn a_non_formula_link_keeps_its_observed_location() {
+        let root = tempfile::tempdir().unwrap();
+        let target_dir = root.path().join(".local/bin");
+        fs::create_dir_all(&target_dir).unwrap();
+        fs::write(target_dir.join("app"), b"binary").unwrap();
+        let link = root.path().join("app");
+        std::os::unix::fs::symlink(target_dir.join("app"), &link).unwrap();
+
+        assert_eq!(detect_provenance(&link), InstallProvenance::Undetermined);
     }
 
     #[test]

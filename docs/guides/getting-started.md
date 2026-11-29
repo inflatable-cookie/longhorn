@@ -86,7 +86,8 @@ from public subpaths such as `@inflatable-cookie/longhorn/config` and
 `@inflatable-cookie/longhorn/settings`.
 
 If you select the Svelte/Poodle bindings, add the adapter and the Poodle
-packages it uses. Poodle 0.4.16 is a checked peer version.
+packages it uses. The published 0.6.0 adapter uses Poodle 0.4.16; the
+checkout moves to Poodle 0.5.0 for the next release.
 
 ```sh
 bun add --exact @inflatable-cookie/longhorn-poodle-svelte@0.6.0 @inflatable-cookie/poodle-core@0.4.16 @inflatable-cookie/poodle-svelte@0.4.16

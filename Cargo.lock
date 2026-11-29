@@ -4383,13 +4383,13 @@ dependencies = [
 
 [[package]]
 name = "poodle-headless"
-version = "0.4.16"
-source = "git+https://github.com/inflatable-cookie/poodle.git?tag=v0.4.16#114c7b5a0bf204b9ea86cccccf7164cb38470586"
+version = "0.5.0"
+source = "git+https://github.com/inflatable-cookie/poodle.git?tag=v0.5.0#78a5059d5e4a6a5abe02523d20aba194c9a355a1"
 
 [[package]]
 name = "poodle-specs"
-version = "0.4.16"
-source = "git+https://github.com/inflatable-cookie/poodle.git?tag=v0.4.16#114c7b5a0bf204b9ea86cccccf7164cb38470586"
+version = "0.5.0"
+source = "git+https://github.com/inflatable-cookie/poodle.git?tag=v0.5.0#78a5059d5e4a6a5abe02523d20aba194c9a355a1"
 dependencies = [
  "poodle-headless",
  "poodle-tokens",
@@ -4397,8 +4397,8 @@ dependencies = [
 
 [[package]]
 name = "poodle-tokens"
-version = "0.4.16"
-source = "git+https://github.com/inflatable-cookie/poodle.git?tag=v0.4.16#114c7b5a0bf204b9ea86cccccf7164cb38470586"
+version = "0.5.0"
+source = "git+https://github.com/inflatable-cookie/poodle.git?tag=v0.5.0#78a5059d5e4a6a5abe02523d20aba194c9a355a1"
 
 [[package]]
 name = "portable-atomic"

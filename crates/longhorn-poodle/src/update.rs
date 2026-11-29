@@ -178,6 +178,22 @@ mod tests {
     }
 
     #[test]
+    fn a_formula_install_uses_the_formula_upgrade_command() {
+        let banner = availability_banner(
+            &UpdateAvailability::ManagedElsewhere {
+                version: version("1.3.0"),
+                manager: InstallManager::HomebrewFormula,
+            },
+            "soundcheck",
+        )
+        .expect("banner");
+
+        let message = banner.message.expect("message");
+        assert!(message.contains("brew upgrade soundcheck"), "{message}");
+        assert!(!message.contains("--cask"), "{message}");
+    }
+
+    #[test]
     fn a_manager_with_no_command_names_the_owner_instead_of_inventing_one() {
         // The App Store has no upgrade command. Printing a fake one would be
         // worse than saying who owns the install.

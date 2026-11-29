@@ -27,7 +27,7 @@ policy remain consumer-owned.
   which meets Poodle only at `5.56.8`.
 - From `0.3.0`, `longhorn-poodle-svelte` declares Poodle (`poodle-core`,
   `poodle-svelte`) as optional peers with a range within one Poodle minor
-  line, currently `>=0.4.16 <0.5` (floor raised 2026-11-26). Below 1.0 a
+  line, currently `>=0.5.0 <0.6` (floor raised 2026-11-28). Below 1.0 a
   Poodle minor is the breaking step, so compatible Poodle patches do not require a
   Longhorn release and consumers keep one Poodle copy. Longhorn's own dev
   and proof installs pin one exact Poodle release, and the proofs cover the
@@ -158,14 +158,14 @@ A release candidate requires:
 ## Current Poodle Checkpoint
 
 **Longhorn pins Poodle npm packages and the coordinated native Rust tag to
-0.4.16.** There is no packed preview artifact any more. Longhorn resolves Poodle the way any
+0.5.0.** There is no packed preview artifact any more. Longhorn resolves Poodle the way any
 consumer does.
 
-- npm: `@inflatable-cookie/poodle-core@0.4.16` and
-  `@inflatable-cookie/poodle-svelte@0.4.16`, from the public registry. Longhorn's dev and proof installs pin one
-  release, while the checkout declares the `>=0.4.16 <0.5` peer range
-  (floor raised 2026-11-26, Workspace And Versions above).
-- Rust: git tag `v0.4.16` at `114c7b5a0bf204b9ea86cccccf7164cb38470586`. One
+- npm: `@inflatable-cookie/poodle-core@0.5.0` and
+  `@inflatable-cookie/poodle-svelte@0.5.0`, from the public registry. Longhorn's dev and proof installs pin one
+  release, while the checkout declares the `>=0.5.0 <0.6` peer range
+  (floor raised 2026-11-28, Workspace And Versions above).
+- Rust: git tag `v0.5.0` at `78a5059d5e4a6a5abe02523d20aba194c9a355a1`. One
   tag for `poodle-specs` and for every direct prototype Poodle crate --
   two sources for one crate are two incompatible types.
 - GPUI resolves as `gpui-unofficial =1.22.0` on both sides of the prototype

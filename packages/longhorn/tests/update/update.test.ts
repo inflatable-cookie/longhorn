@@ -915,6 +915,7 @@ describe("update presence", () => {
       { state: "withheldByRollout", version: "1.4.0" },
       { state: "aheadOfChannel", installed: "1.3.0-nightly.4", channel: "1.2.9" },
       { state: "managedElsewhere", version: "1.4.0", manager: "homebrewCask" },
+      { state: "managedElsewhere", version: "1.4.0", manager: "homebrewFormula" },
     ];
     for (const availability of cases) {
       expect(await presence(snapshot({ availability }))).toBe("hidden");

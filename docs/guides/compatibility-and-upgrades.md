@@ -32,7 +32,7 @@ resolution, and unpacked source aliases are not compatibility evidence.
 | TypeScript/Svelte | Svelte 5; exact peer ranges are package-specific in the generated API surface |
 | Tauri renderer API | `@inflatable-cookie/longhorn-tauri` peer `^2.10.1`; greenfield proof resolves 2.10.1 |
 | Tauri Rust | historical private migration artifacts prove the exact locked Tauri 2.11.5 graph on Rust 1.95 |
-| Poodle | dev and proof installs pin `0.4.16`; consult the published adapter manifest for its peer range |
+| Poodle | dev and proof installs pin `0.5.0`; consult the published adapter manifest for its peer range |
 | protocol | exact v1 negotiation; checked generated TypeScript and cross-language fixtures |
 
 `@inflatable-cookie/longhorn-poodle-svelte` takes `svelte >=5.56.8 <6` in the
@@ -50,8 +50,8 @@ The checkout declares these framework peers for the Svelte adapter:
 ```json
 {
   "peerDependencies": {
-    "@inflatable-cookie/poodle-core": ">=0.4.16 <0.5",
-    "@inflatable-cookie/poodle-svelte": ">=0.4.16 <0.5",
+    "@inflatable-cookie/poodle-core": ">=0.5.0 <0.6",
+    "@inflatable-cookie/poodle-svelte": ">=0.5.0 <0.6",
     "svelte": ">=5.56.8 <6"
   }
 }  // @inflatable-cookie/longhorn-poodle-svelte
