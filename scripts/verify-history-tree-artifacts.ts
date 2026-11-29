@@ -473,12 +473,11 @@ license = "MIT"
 repository = "https://github.com/inflatable-cookie/longhorn"
 
 [workspace.dependencies]
-base64 = "0.22.1"
 longhorn-core = { path = "crates/longhorn-core", version = "${LONGHORN_VERSION}" }
 longhorn-history = { path = "crates/longhorn-history", version = "${LONGHORN_VERSION}" }
 longhorn-history-tree = { path = "crates/longhorn-history-tree", version = "${LONGHORN_VERSION}" }
 longhorn-tauri-history-tree = { path = "crates/longhorn-tauri-history-tree", version = "${LONGHORN_VERSION}" }
-${workspaceDependencies(["proptest", "serde", "serde_json", "tauri", "ts-rs"])}
+${workspaceDependencies(["base64", "proptest", "serde", "serde_json", "tauri", "ts-rs"])}
 
 [workspace.lints.rust]
 missing_docs = "deny"
