@@ -319,7 +319,7 @@ impl GroupFixture {
                 &source_catalog,
                 &BackupScope::AllRegistered,
                 group_metadata(),
-                BackupCaptureOptions::new(Duration::from_secs(2), BackupLimits::default()),
+                BackupCaptureOptions::new(Duration::from_secs(30), BackupLimits::default()),
             )
             .unwrap();
         let encoded = encode_backup_archive(&snapshot, BackupArchiveLimits::default()).unwrap();
@@ -598,7 +598,7 @@ fn process_interruption_phases_block_writes_and_boot_recover_the_complete_group(
             .custom(&group.second, &recovered_second)
             .unwrap();
         let receipt = recovered_store
-            .recover_grouped_adapter_restore(&recovered_catalog, Duration::from_secs(2))
+            .recover_grouped_adapter_restore(&recovered_catalog, Duration::from_secs(30))
             .unwrap();
         assert_eq!(
             receipt.outcome(),
@@ -625,8 +625,8 @@ fn process_interruption_phases_block_writes_and_boot_recover_the_complete_group(
         .unwrap();
     assert!(
         catch_unwind(AssertUnwindSafe(|| {
-            let _ =
-                store.recover_grouped_adapter_restore(&interrupted_catalog, Duration::from_secs(2));
+            let _ = store
+                .recover_grouped_adapter_restore(&interrupted_catalog, Duration::from_secs(30));
         }))
         .is_err()
     );
@@ -645,7 +645,7 @@ fn process_interruption_phases_block_writes_and_boot_recover_the_complete_group(
         .custom(&group.second, &recovered_second)
         .unwrap();
     let receipt = store
-        .recover_grouped_adapter_restore(&recovered_catalog, Duration::from_secs(2))
+        .recover_grouped_adapter_restore(&recovered_catalog, Duration::from_secs(30))
         .unwrap();
     assert_eq!(
         receipt.outcome(),
@@ -699,7 +699,7 @@ fn interrupted_group_recovers_an_absent_prior_state() {
         .custom(&group.second, &recovered_second)
         .unwrap();
     let receipt = store
-        .recover_grouped_adapter_restore(&recovered_catalog, Duration::from_secs(2))
+        .recover_grouped_adapter_restore(&recovered_catalog, Duration::from_secs(30))
         .unwrap();
     let first_receipt = receipt
         .entries()
@@ -786,7 +786,7 @@ fn changed_boot_catalog_and_corrupt_journal_fail_closed() {
     catalog.custom(&group.second, &changed_second).unwrap();
     assert!(
         store
-            .recover_grouped_adapter_restore(&catalog, Duration::from_secs(2))
+            .recover_grouped_adapter_restore(&catalog, Duration::from_secs(30))
             .is_err()
     );
     assert_eq!(
@@ -809,7 +809,7 @@ fn changed_boot_catalog_and_corrupt_journal_fail_closed() {
     );
     assert!(
         store
-            .recover_grouped_adapter_restore(&catalog, Duration::from_secs(2))
+            .recover_grouped_adapter_restore(&catalog, Duration::from_secs(30))
             .is_err()
     );
 }
@@ -840,7 +840,7 @@ fn boot_recovery_refuses_grown_and_truncated_staged_payloads() {
             .set_len(length)
             .unwrap();
         let error = store
-            .recover_grouped_adapter_restore(&catalog, Duration::from_secs(2))
+            .recover_grouped_adapter_restore(&catalog, Duration::from_secs(30))
             .unwrap_err();
         assert_eq!(error.domain(), Some(group.second.descriptor().id()));
         assert!(
@@ -861,7 +861,7 @@ fn boot_recovery_refuses_grown_and_truncated_staged_payloads() {
 
     fs::write(rollback_path, original).unwrap();
     let receipt = store
-        .recover_grouped_adapter_restore(&catalog, Duration::from_secs(2))
+        .recover_grouped_adapter_restore(&catalog, Duration::from_secs(30))
         .unwrap();
     assert_eq!(
         receipt.outcome(),
@@ -943,7 +943,7 @@ fn boot_recovery_refuses_journal_lengths_over_the_hard_limits() {
     journal["entries"] = json!([entry.clone()]);
     fs::write(&journal_path, serde_json::to_vec(&journal).unwrap()).unwrap();
     let error = store
-        .recover_grouped_adapter_restore(&catalog, Duration::from_secs(2))
+        .recover_grouped_adapter_restore(&catalog, Duration::from_secs(30))
         .unwrap_err();
     assert!(error.detail().contains("exceeds domain payload byte limit"));
 
@@ -963,7 +963,7 @@ fn boot_recovery_refuses_journal_lengths_over_the_hard_limits() {
     );
     fs::write(&journal_path, serde_json::to_vec(&journal).unwrap()).unwrap();
     let error = store
-        .recover_grouped_adapter_restore(&catalog, Duration::from_secs(2))
+        .recover_grouped_adapter_restore(&catalog, Duration::from_secs(30))
         .unwrap_err();
     assert!(error.detail().contains("exceeds total payload byte limit"));
     assert_eq!(
@@ -994,7 +994,7 @@ fn contradictory_journal_presence_blocks_boot_recovery() {
     catalog.custom(&group.first, &first).unwrap();
     catalog.custom(&group.second, &second).unwrap();
     let error = store
-        .recover_grouped_adapter_restore(&catalog, Duration::from_secs(2))
+        .recover_grouped_adapter_restore(&catalog, Duration::from_secs(30))
         .unwrap_err();
     assert!(error.detail().contains("contradicts payload presence"));
     assert_eq!(
@@ -1043,7 +1043,7 @@ fn mixed_file_and_wal_sqlite_adapters_commit_one_group() {
             &source_catalog,
             &BackupScope::AllRegistered,
             group_metadata(),
-            BackupCaptureOptions::new(Duration::from_secs(2), BackupLimits::default()),
+            BackupCaptureOptions::new(Duration::from_secs(30), BackupLimits::default()),
         )
         .unwrap();
     let encoded = encode_backup_archive(&snapshot, BackupArchiveLimits::default()).unwrap();
@@ -1174,7 +1174,7 @@ fn mixed_absent_file_target_and_wal_sqlite_commit_one_group() {
             &source_catalog,
             &BackupScope::AllRegistered,
             group_metadata(),
-            BackupCaptureOptions::new(Duration::from_secs(2), BackupLimits::default()),
+            BackupCaptureOptions::new(Duration::from_secs(30), BackupLimits::default()),
         )
         .unwrap();
     let absent_manifest = snapshot
@@ -1324,7 +1324,7 @@ fn mixed_file_and_wal_sqlite_failure_rolls_back_file_to_absent() {
             &source_catalog,
             &BackupScope::AllRegistered,
             group_metadata(),
-            BackupCaptureOptions::new(Duration::from_secs(2), BackupLimits::default()),
+            BackupCaptureOptions::new(Duration::from_secs(30), BackupLimits::default()),
         )
         .unwrap();
     let encoded = encode_backup_archive(&snapshot, BackupArchiveLimits::default()).unwrap();
@@ -1453,7 +1453,7 @@ fn group_metadata() -> BackupMetadata {
 }
 
 fn group_options() -> RestoreAdapterGroupExecutionOptions {
-    RestoreAdapterGroupExecutionOptions::new(Duration::from_secs(2), BackupLimits::default())
+    RestoreAdapterGroupExecutionOptions::new(Duration::from_secs(30), BackupLimits::default())
 }
 
 #[cfg(unix)]

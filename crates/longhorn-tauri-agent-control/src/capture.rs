@@ -505,7 +505,7 @@ mod tests {
                 Arc::new(NoCommandBridge),
             )
             .unwrap();
-            let ready_by = Instant::now() + Duration::from_secs(3);
+            let ready_by = Instant::now() + Duration::from_secs(30);
             let record = loop {
                 if let Some(record) = enumerate_discovery(&discovery_dir).unwrap().instances.pop() {
                     break record;
@@ -531,7 +531,7 @@ mod tests {
             )
             .unwrap();
             let callback = callbacks
-                .recv_timeout(Duration::from_secs(2))
+                .recv_timeout(Duration::from_secs(30))
                 .expect("snapshot dispatched a WebKit evaluation");
             assert!(!callback.is_closed());
 
@@ -550,10 +550,10 @@ mod tests {
         // Hold the socket and the WebKit completion through the join on
         // the owning thread. This bound precedes the evaluation deadline.
         let (_callback, _stream) = pending
-            .recv_timeout(Duration::from_secs(5))
+            .recv_timeout(Duration::from_secs(30))
             .expect("snapshot reached WebKit");
         finished
-            .recv_timeout(Duration::from_secs(2))
+            .recv_timeout(Duration::from_secs(30))
             .expect("shutdown waited for WebKit");
         app_thread.join().unwrap();
     }

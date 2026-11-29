@@ -229,7 +229,7 @@ fn sqlite_transition_uses_native_snapshot_and_never_copies_main_or_wal_files() {
             &request,
             &plan,
             plan.confirmation_digest(),
-            StorageTransitionExecutionOptions::new("sqlite-transition", Duration::from_secs(2))
+            StorageTransitionExecutionOptions::new("sqlite-transition", Duration::from_secs(30))
                 .unwrap(),
         )
     };

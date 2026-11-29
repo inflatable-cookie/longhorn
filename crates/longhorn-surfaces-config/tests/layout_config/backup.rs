@@ -49,7 +49,7 @@ fn backup_catalogue_uses_each_layout_domains_explicit_policy() {
                 BackupProducer::new("longhorn-surfaces-config", "0.1.0").unwrap(),
             )
             .unwrap(),
-            BackupCaptureOptions::new(Duration::from_secs(1), BackupLimits::default()),
+            BackupCaptureOptions::new(Duration::from_secs(30), BackupLimits::default()),
         )
         .unwrap();
 

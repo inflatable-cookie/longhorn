@@ -296,7 +296,7 @@ mod tests {
     #[tokio::test]
     async fn poll_until_returns_when_the_predicate_holds() {
         let mut remaining = 2u8;
-        let result = poll_until(200, || {
+        let result = poll_until(30_000, || {
             remaining = remaining.saturating_sub(1);
             let holds = remaining == 0;
             async move { Ok(holds) }

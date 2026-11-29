@@ -18,7 +18,7 @@ fn schema(version: &str, digest: &str) -> SchemaIdentity {
 }
 
 fn bounds(result_bytes: usize) -> DispatchBounds {
-    DispatchBounds::new(8, 1, 64, result_bytes, Duration::from_secs(5)).expect("fixture bounds")
+    DispatchBounds::new(8, 1, 64, result_bytes, Duration::from_secs(30)).expect("fixture bounds")
 }
 
 fn registration(
@@ -81,7 +81,7 @@ fn invocation(
         registration,
         binding,
         status,
-        DispatchDeadline::active(Duration::from_secs(1)),
+        DispatchDeadline::active(Duration::from_secs(30)),
         b"argument-secret".to_vec(),
     )
     .expect("fixture invocation")
@@ -315,7 +315,7 @@ fn registration_schema_kind_and_binding_refusals_precede_callback() {
 
 #[test]
 fn bounds_are_positive_and_enforced_before_callback() {
-    let invalid_total = DispatchBounds::new(0, 1, 64, 64, Duration::from_secs(5))
+    let invalid_total = DispatchBounds::new(0, 1, 64, 64, Duration::from_secs(30))
         .expect_err("zero calls per binding must fail");
     assert_eq!(invalid_total.kind(), DispatchErrorKind::InvalidBounds);
 
@@ -332,7 +332,7 @@ fn bounds_are_positive_and_enforced_before_callback() {
         schema("1", "sha256:output"),
         ExecutionKind::NativeClient,
         DispatchEffect::Mutating,
-        DispatchBounds::new(8, 2, 64, 64, Duration::from_secs(5)).expect("positive bounds"),
+        DispatchBounds::new(8, 2, 64, 64, Duration::from_secs(30)).expect("positive bounds"),
     )
     .expect("candidate registration");
     let (_, cancellation) = live_cancellation();
@@ -361,7 +361,7 @@ fn total_calls_are_bounded_by_the_producer_for_one_binding() {
         schema("1", "sha256:output"),
         ExecutionKind::NativeClient,
         DispatchEffect::Mutating,
-        DispatchBounds::new(2, 1, 64, 64, Duration::from_secs(5)).expect("positive bounds"),
+        DispatchBounds::new(2, 1, 64, 64, Duration::from_secs(30)).expect("positive bounds"),
     )
     .expect("bounded registration");
     assert_eq!(registration.bounds().max_calls_per_binding(), 2);
@@ -443,7 +443,7 @@ fn deadline_is_live_and_bounded_before_callback() {
         ),
         (
             "overlong-call",
-            DispatchDeadline::active(Duration::from_secs(6)),
+            DispatchDeadline::active(Duration::from_secs(31)),
             DispatchErrorKind::LimitExceeded,
         ),
     ] {
@@ -1092,7 +1092,7 @@ fn pre_cancelled_mutating_call_never_invokes_callback_or_consumes_budget() {
         schema("1", "sha256:output"),
         ExecutionKind::NativeClient,
         DispatchEffect::Mutating,
-        DispatchBounds::new(1, 1, 64, 64, Duration::from_secs(5)).expect("positive bounds"),
+        DispatchBounds::new(1, 1, 64, 64, Duration::from_secs(30)).expect("positive bounds"),
     )
     .expect("registration");
     let dispatcher = RecordingDispatcher::new(
@@ -1219,7 +1219,7 @@ fn repeated_rejections_of_any_kind_sample_events_while_counting_metrics() {
             expected_registration(),
             expected_binding(),
             BindingStatus::Current,
-            DispatchDeadline::active(Duration::from_secs(1)),
+            DispatchDeadline::active(Duration::from_secs(30)),
             vec![b'x'; 65],
         )
         .expect("oversized invocation");

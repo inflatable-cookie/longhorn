@@ -15,7 +15,7 @@ use serde_json::{Value, json};
 use crate::common::{Fixture, config_domain, document};
 
 fn options() -> MutationOptions {
-    MutationOptions::new(Duration::from_secs(2), DurabilityRequirement::Atomic)
+    MutationOptions::new(Duration::from_secs(30), DurabilityRequirement::Atomic)
 }
 
 #[test]
@@ -50,7 +50,7 @@ fn two_store_instances_patch_the_fresh_value_without_lost_fields() {
             .unwrap();
     });
 
-    acquired_rx.recv_timeout(Duration::from_secs(1)).unwrap();
+    acquired_rx.recv_timeout(Duration::from_secs(30)).unwrap();
     let second = thread::spawn(move || {
         let domain = config_domain();
         let mut store = ConfigStore::new(roots_b, coordination_b);

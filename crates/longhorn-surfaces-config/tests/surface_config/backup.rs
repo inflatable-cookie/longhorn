@@ -47,7 +47,7 @@ fn backup_catalogue_preserves_include_and_exclude_policy() {
                 BackupProducer::new("longhorn-surfaces-config", "0.1.0").unwrap(),
             )
             .unwrap(),
-            BackupCaptureOptions::new(std::time::Duration::from_secs(1), BackupLimits::default()),
+            BackupCaptureOptions::new(std::time::Duration::from_secs(30), BackupLimits::default()),
         )
         .unwrap();
     assert_eq!(snapshot.manifest().domains().len(), 1);

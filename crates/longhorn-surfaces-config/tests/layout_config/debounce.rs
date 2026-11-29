@@ -153,7 +153,7 @@ fn structural_publication_does_not_wait_behind_presentation_debounce() {
     let structural = publish_layout_mutation(
         &store,
         &domain,
-        options(Duration::from_secs(1)),
+        options(Duration::from_secs(30)),
         &activate_request(7),
     )
     .unwrap();

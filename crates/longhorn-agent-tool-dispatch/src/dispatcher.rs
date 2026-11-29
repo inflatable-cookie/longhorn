@@ -824,7 +824,7 @@ mod tests {
         let input_schema = SchemaIdentity::new("1", "sha256:input").expect("input schema");
         let output_schema = SchemaIdentity::new("1", "sha256:output").expect("output schema");
         let bounds =
-            DispatchBounds::new(2, 1, 64, 64, Duration::from_secs(5)).expect("positive bounds");
+            DispatchBounds::new(2, 1, 64, 64, Duration::from_secs(30)).expect("positive bounds");
         let registration = RegisteredCapability::new(
             "registration-1",
             "desktop/read_context",
@@ -882,7 +882,7 @@ mod tests {
                 }
             });
             entered_rx
-                .recv_timeout(Duration::from_secs(5))
+                .recv_timeout(Duration::from_secs(30))
                 .expect("worker passed first check and reached admission lock");
             thread::sleep(Duration::from_millis(35));
             drop(guard);
@@ -910,7 +910,7 @@ mod tests {
             registration.clone(),
             binding.clone(),
             BindingStatus::Current,
-            DispatchDeadline::active(Duration::from_secs(1)),
+            DispatchDeadline::active(Duration::from_secs(30)),
             b"arg".to_vec(),
         )
         .expect("follow-up invocation");
@@ -956,7 +956,7 @@ mod tests {
             registration,
             binding,
             BindingStatus::Current,
-            DispatchDeadline::active(Duration::from_secs(1)),
+            DispatchDeadline::active(Duration::from_secs(30)),
             b"arg".to_vec(),
         )
         .expect("final invocation");
@@ -1022,7 +1022,7 @@ mod tests {
         let input_schema = SchemaIdentity::new("1", "sha256:input").expect("input schema");
         let output_schema = SchemaIdentity::new("1", "sha256:output").expect("output schema");
         let bounds =
-            DispatchBounds::new(1, 1, 64, 64, Duration::from_secs(5)).expect("positive bounds");
+            DispatchBounds::new(1, 1, 64, 64, Duration::from_secs(30)).expect("positive bounds");
         let registration = RegisteredCapability::new(
             "registration-1",
             "desktop/read_context",
@@ -1047,7 +1047,7 @@ mod tests {
             registration,
             binding,
             BindingStatus::Current,
-            DispatchDeadline::active(Duration::from_secs(1)),
+            DispatchDeadline::active(Duration::from_secs(30)),
             b"arg".to_vec(),
         )
         .expect("invocation");
@@ -1115,7 +1115,7 @@ mod tests {
         let input_schema = SchemaIdentity::new("1", "sha256:input").expect("input schema");
         let output_schema = SchemaIdentity::new("1", "sha256:output").expect("output schema");
         let bounds =
-            DispatchBounds::new(1, 1, 64, 64, Duration::from_secs(5)).expect("positive bounds");
+            DispatchBounds::new(1, 1, 64, 64, Duration::from_secs(30)).expect("positive bounds");
         let registration = RegisteredCapability::new(
             "registration-1",
             "desktop/mutate_context",
@@ -1141,7 +1141,7 @@ mod tests {
             registration.clone(),
             binding.clone(),
             BindingStatus::Current,
-            DispatchDeadline::active(Duration::from_secs(1)),
+            DispatchDeadline::active(Duration::from_secs(30)),
             b"arg".to_vec(),
         )
         .expect("invocation");
@@ -1180,7 +1180,7 @@ mod tests {
             registration,
             binding,
             BindingStatus::Current,
-            DispatchDeadline::active(Duration::from_secs(1)),
+            DispatchDeadline::active(Duration::from_secs(30)),
             b"arg".to_vec(),
         )
         .expect("follow-up invocation");

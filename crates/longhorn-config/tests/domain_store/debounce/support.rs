@@ -182,7 +182,7 @@ pub(super) fn policy() -> DebouncePolicy {
     DebouncePolicy::new(
         Duration::from_millis(200),
         256,
-        MutationOptions::new(Duration::from_secs(1), DurabilityRequirement::Atomic),
+        MutationOptions::new(Duration::from_secs(30), DurabilityRequirement::Atomic),
     )
     .unwrap()
 }

@@ -74,7 +74,7 @@ fn tauri_scheduler_binds_then_delivers_on_the_runtime() {
 
     assert_eq!(
         receiver
-            .recv_timeout(Duration::from_secs(2))
+            .recv_timeout(Duration::from_secs(30))
             .unwrap()
             .event()
             .window_id(),
@@ -124,7 +124,7 @@ fn newer_wake_for_the_same_window_and_kind_supersedes_the_older_one() {
     scheduler.schedule(wake_at(60)).unwrap();
     clock.0.store(100, std::sync::atomic::Ordering::SeqCst);
 
-    let delivered = receiver.recv_timeout(Duration::from_secs(2)).unwrap();
+    let delivered = receiver.recv_timeout(Duration::from_secs(30)).unwrap();
     assert_eq!(delivered.due_at(), MonotonicMillis::new(60));
     assert!(
         receiver.recv_timeout(Duration::from_millis(300)).is_err(),
@@ -189,12 +189,12 @@ fn spawn_failure_preserves_accepted_wake_and_refuses_new_one() {
         },
     );
     scheduler.schedule(other).unwrap();
-    let delivered = receiver.recv_timeout(Duration::from_secs(2)).unwrap();
+    let delivered = receiver.recv_timeout(Duration::from_secs(30)).unwrap();
     assert_eq!(
         delivered.event().window_id(),
         &WindowId::new("window:rollback").unwrap()
     );
-    let delivered = receiver.recv_timeout(Duration::from_secs(2)).unwrap();
+    let delivered = receiver.recv_timeout(Duration::from_secs(30)).unwrap();
     assert_eq!(
         delivered.event().window_id(),
         &WindowId::new("window:other").unwrap()

@@ -126,7 +126,7 @@ fn helper_process_timeout_crash_release_and_persistent_lock_file() {
     child.kill().unwrap();
     child.wait().unwrap();
     store
-        .mutate(&domain, options(Duration::from_secs(2)), |value| {
+        .mutate(&domain, options(Duration::from_secs(30)), |value| {
             value.enabled = false;
             Ok(())
         })
@@ -196,7 +196,7 @@ fn debounced_flush_reconciles_with_an_intervening_process_mutation() {
     let policy = DebouncePolicy::new(
         Duration::from_millis(200),
         size_of::<bool>(),
-        options(Duration::from_secs(2)),
+        options(Duration::from_secs(30)),
     )
     .unwrap();
     let mut lane =

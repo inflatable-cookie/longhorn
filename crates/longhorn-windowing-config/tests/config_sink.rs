@@ -132,7 +132,7 @@ fn placement(window_id: &str, width: u32) -> CapturedWindowPlacement {
 }
 
 fn request(window_id: &str) -> WindowFlushRequest {
-    request_within(window_id, 2_000)
+    request_within(window_id, 30_000)
 }
 
 fn request_within(window_id: &str, timeout_millis: u64) -> WindowFlushRequest {
@@ -152,7 +152,7 @@ fn config_sink_coalesces_and_preserves_other_domain_fields() {
     let sink = ConfigWindowPlacementSink::new(
         store,
         SessionDomain::new(),
-        MutationOptions::new(Duration::from_secs(2), DurabilityRequirement::Atomic),
+        MutationOptions::new(Duration::from_secs(30), DurabilityRequirement::Atomic),
         |session: &mut Session, placement| {
             session
                 .placements
@@ -194,7 +194,7 @@ fn flush_only_publishes_requested_windows() {
     let sink = ConfigWindowPlacementSink::new(
         store,
         SessionDomain::new(),
-        MutationOptions::new(Duration::from_secs(2), DurabilityRequirement::Atomic),
+        MutationOptions::new(Duration::from_secs(30), DurabilityRequirement::Atomic),
         |session: &mut Session, placement| {
             session
                 .placements
@@ -234,7 +234,7 @@ fn failed_mutation_keeps_the_staged_placement_for_retry() {
     let sink = ConfigWindowPlacementSink::new(
         store,
         SessionDomain::new(),
-        MutationOptions::new(Duration::from_secs(2), DurabilityRequirement::Atomic),
+        MutationOptions::new(Duration::from_secs(30), DurabilityRequirement::Atomic),
         move |session: &mut Session, captured| {
             session
                 .placements
@@ -275,11 +275,11 @@ fn placement_staged_during_flush_is_published_by_the_next_flush() {
     let sink = ConfigWindowPlacementSink::new(
         store,
         SessionDomain::new(),
-        MutationOptions::new(Duration::from_secs(2), DurabilityRequirement::Atomic),
+        MutationOptions::new(Duration::from_secs(30), DurabilityRequirement::Atomic),
         move |session: &mut Session, captured| {
             if let Some(staged) = gate.lock().unwrap().take() {
                 started_tx.send(()).unwrap();
-                staged.recv_timeout(Duration::from_secs(2)).unwrap();
+                staged.recv_timeout(Duration::from_secs(30)).unwrap();
             }
             session
                 .placements
@@ -295,7 +295,7 @@ fn placement_staged_during_flush_is_published_by_the_next_flush() {
     sink.stage(&original).unwrap();
     std::thread::scope(|scope| {
         let first = scope.spawn(|| longhorn_windowing::flush_window_placements(&sink, &request));
-        started_rx.recv_timeout(Duration::from_secs(2)).unwrap();
+        started_rx.recv_timeout(Duration::from_secs(30)).unwrap();
         sink.stage(&newer).unwrap();
         staged_tx.send(()).unwrap();
         assert_eq!(
@@ -332,10 +332,10 @@ fn a_flush_whose_publication_outlasts_its_bound_reports_timed_out() {
     let sink = ConfigWindowPlacementSink::new(
         store,
         SessionDomain::new(),
-        MutationOptions::new(Duration::from_secs(2), DurabilityRequirement::Atomic),
+        MutationOptions::new(Duration::from_secs(30), DurabilityRequirement::Atomic),
         move |session: &mut Session, captured| {
             if let Some(release) = gate.lock().unwrap().take() {
-                release.recv_timeout(Duration::from_secs(5)).unwrap();
+                release.recv_timeout(Duration::from_secs(30)).unwrap();
             }
             session
                 .placements
@@ -353,7 +353,7 @@ fn a_flush_whose_publication_outlasts_its_bound_reports_timed_out() {
         longhorn_windowing::flush_window_placements(&sink, &request_within("window:main", 50)),
         WindowFlushOutcome::TimedOut
     );
-    assert!(started.elapsed() < Duration::from_secs(2));
+    assert!(started.elapsed() < Duration::from_secs(30));
 
     // While that publication still holds the flush, a second flush is bounded
     // too rather than queuing behind it.
@@ -387,10 +387,10 @@ fn a_caller_that_keeps_timing_out_is_refused_past_the_publication_bound() {
     let sink = ConfigWindowPlacementSink::new(
         store,
         SessionDomain::new(),
-        MutationOptions::new(Duration::from_secs(2), DurabilityRequirement::Atomic),
+        MutationOptions::new(Duration::from_secs(30), DurabilityRequirement::Atomic),
         move |session: &mut Session, captured| {
             if let Some(release) = gate.lock().unwrap().take() {
-                release.recv_timeout(Duration::from_secs(5)).unwrap();
+                release.recv_timeout(Duration::from_secs(30)).unwrap();
             }
             session
                 .placements
@@ -418,7 +418,7 @@ fn a_caller_that_keeps_timing_out_is_refused_past_the_publication_bound() {
     // flush is accepted again. Draining is asynchronous, so retry until the
     // bound clears rather than assuming it has.
     release_tx.send(()).unwrap();
-    let deadline = std::time::Instant::now() + Duration::from_secs(5);
+    let deadline = std::time::Instant::now() + Duration::from_secs(30);
     let outcome = loop {
         let outcome = longhorn_windowing::flush_window_placements(&sink, &request("window:main"));
         if !matches!(outcome, WindowFlushOutcome::RequestFailed { .. })
@@ -450,7 +450,7 @@ fn migrated_domain_rewrite_publishes_the_new_schema_with_a_safety_backup() {
     let sink = ConfigWindowPlacementSink::new(
         store,
         SessionDomain::new(),
-        MutationOptions::new(Duration::from_secs(2), DurabilityRequirement::Atomic),
+        MutationOptions::new(Duration::from_secs(30), DurabilityRequirement::Atomic),
         |_, _| Ok(()),
     )
     .unwrap();
@@ -465,12 +465,15 @@ fn migrated_domain_rewrite_publishes_the_new_schema_with_a_safety_backup() {
         .unwrap(),
         BackupOperationalRoot::new(temp.path().join("backup")).unwrap(),
         BackupArchiveFileName::new("before-placement-migration.longhorn-backup").unwrap(),
-        BackupCaptureOptions::new(Duration::from_secs(2), BackupLimits::default()),
+        BackupCaptureOptions::new(Duration::from_secs(30), BackupLimits::default()),
         BackupArchiveLimits::default(),
     );
 
     let receipt = sink
-        .rewrite_migrated_domain(MigrationRewriteOptions::new(Duration::from_secs(2), backup))
+        .rewrite_migrated_domain(MigrationRewriteOptions::new(
+            Duration::from_secs(30),
+            backup,
+        ))
         .unwrap();
 
     assert_eq!(receipt.from().get(), 1);

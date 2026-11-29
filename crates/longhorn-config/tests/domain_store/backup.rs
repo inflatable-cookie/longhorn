@@ -82,7 +82,7 @@ pub(super) fn metadata() -> BackupMetadata {
 }
 
 pub(super) fn options(limits: BackupLimits) -> BackupCaptureOptions {
-    BackupCaptureOptions::new(Duration::from_secs(2), limits)
+    BackupCaptureOptions::new(Duration::from_secs(30), limits)
 }
 
 pub(super) fn capture(

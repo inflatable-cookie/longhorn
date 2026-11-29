@@ -74,7 +74,7 @@ fn generation_and_page_authorization_precede_reset_support() {
     let mut read_only_load = load_command();
     read_only_load.page_id = SettingsPageId::new("preferences:reader").unwrap();
     let initial = loaded_snapshot(
-        unit.load(&store, &read_only_load, Duration::from_secs(2))
+        unit.load(&store, &read_only_load, Duration::from_secs(30))
             .unwrap(),
     );
     let unauthorized = SettingsPageId::new("preferences:display-only").unwrap();

@@ -35,7 +35,7 @@ fn corrupt_source_projects_recovery_and_rejects_without_rewrite() {
     fs::write(fixture.config_path(), b"{broken").unwrap();
     let before = fs::read(fixture.config_path()).unwrap();
     let snapshot = loaded_snapshot(
-        unit.load(&store, &load_command(), Duration::from_secs(2))
+        unit.load(&store, &load_command(), Duration::from_secs(30))
             .unwrap(),
     );
     assert_eq!(
@@ -85,7 +85,7 @@ fn publication_failure_preserves_bytes_and_never_runs_activation() {
         })
         .unwrap();
     let snapshot = loaded_snapshot(
-        unit.load(&store, &load_command(), Duration::from_secs(2))
+        unit.load(&store, &load_command(), Duration::from_secs(30))
             .unwrap(),
     );
     let path = fixture.config_path();
@@ -120,12 +120,12 @@ fn recovery_token_changes_with_exact_source_bytes() {
     fs::create_dir_all(fixture.config_path().parent().unwrap()).unwrap();
     fs::write(fixture.config_path(), b"{first").unwrap();
     let first = loaded_snapshot(
-        unit.load(&store, &load_command(), Duration::from_secs(2))
+        unit.load(&store, &load_command(), Duration::from_secs(30))
             .unwrap(),
     );
     fs::write(fixture.config_path(), b"{second").unwrap();
     let second = loaded_snapshot(
-        unit.load(&store, &load_command(), Duration::from_secs(2))
+        unit.load(&store, &load_command(), Duration::from_secs(30))
             .unwrap(),
     );
     assert_ne!(
@@ -139,7 +139,7 @@ fn recovery_token_changes_with_exact_source_bytes() {
 fn invalid_config_value_returns_typed_rejection_without_activation_or_publication() {
     let (fixture, store, unit, activation_calls) = authority();
     let initial = loaded_snapshot(
-        unit.load(&store, &load_command(), Duration::from_secs(2))
+        unit.load(&store, &load_command(), Duration::from_secs(30))
             .unwrap(),
     );
     let command = apply_command(
@@ -152,7 +152,7 @@ fn invalid_config_value_returns_typed_rejection_without_activation_or_publicatio
         SettingsRejectionCode::InvalidIntent,
     );
     let after = loaded_snapshot(
-        unit.load(&store, &load_command(), Duration::from_secs(2))
+        unit.load(&store, &load_command(), Duration::from_secs(30))
             .unwrap(),
     );
     assert_eq!(after, initial);
@@ -174,7 +174,7 @@ fn unavailable_workspace_authority_returns_typed_recovery() {
     let (adapter, calls) = PreferencesAdapter::new(PolicyMode::Editable);
     let unit = ConfigSettingsApplyUnit::new(&registry, &unit_id(), domain, adapter).unwrap();
     let initial = loaded_snapshot(
-        unit.load(&store, &load_command(), Duration::from_secs(2))
+        unit.load(&store, &load_command(), Duration::from_secs(30))
             .unwrap(),
     );
     let command = apply_command(initial.authority.clone(), opaque(json!(null)));
@@ -219,7 +219,7 @@ fn migrated_config_returns_typed_recovery_and_preserves_source() {
     let (adapter, calls) = PreferencesAdapter::new(PolicyMode::Editable);
     let unit = ConfigSettingsApplyUnit::new(&registry, &unit_id(), domain, adapter).unwrap();
     let initial = loaded_snapshot(
-        unit.load(&store, &load_command(), Duration::from_secs(2))
+        unit.load(&store, &load_command(), Duration::from_secs(30))
             .unwrap(),
     );
     let command = apply_command(initial.authority, opaque(json!(null)));

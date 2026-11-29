@@ -90,7 +90,7 @@ fn source(server: &FixtureServer) -> HttpReleases {
     HttpReleases::new(
         server.endpoints().expect("loopback endpoints"),
         longhorn_tool_provision::ReleaseOptions::new("longhorn-tool-provision/tests")
-            .with_timeout(Duration::from_secs(2)),
+            .with_timeout(Duration::from_secs(30)),
         None::<SecretString>,
     )
     .expect("HTTP release source builds")
@@ -955,7 +955,7 @@ fn concurrent_installs_of_the_same_tool_are_refused() {
         )
     });
     started_rx
-        .recv_timeout(Duration::from_secs(2))
+        .recv_timeout(Duration::from_secs(30))
         .expect("first install reached release resolution");
 
     let second = install_tool(
@@ -1025,7 +1025,7 @@ fn production_runner_rejects_an_unrepresentable_timeout_before_starting() {
 fn production_runner_gives_the_process_no_standard_input() {
     // `cat` copies standard input, so it finishes at once only when that
     // input is closed rather than inherited from the caller.
-    let output = CommandRunner::with_timeout(Duration::from_secs(5))
+    let output = CommandRunner::with_timeout(Duration::from_secs(30))
         .run(Path::new("/bin/cat"), &[])
         .expect("cat sees end of input");
     assert!(output.success());

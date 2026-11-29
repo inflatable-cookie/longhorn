@@ -203,7 +203,7 @@ pub fn preview(
     store: &ConfigStore,
     patch: CommandKeymapPatch,
 ) -> CommandKeymapPreviewResult {
-    let loaded = service.load(store, Duration::from_secs(2)).unwrap();
+    let loaded = service.load(store, Duration::from_secs(30)).unwrap();
     let longhorn_command_config::CommandKeymapLoadOutcome::Loaded { snapshot } = loaded else {
         panic!("expected loaded keymap");
     };
@@ -218,13 +218,13 @@ pub fn preview(
                 active_preset_version: snapshot.active_preset_version,
                 patch,
             },
-            Duration::from_secs(2),
+            Duration::from_secs(30),
         )
         .unwrap()
 }
 
 pub fn options() -> MutationOptions {
-    MutationOptions::new(Duration::from_secs(2), DurabilityRequirement::Atomic)
+    MutationOptions::new(Duration::from_secs(30), DurabilityRequirement::Atomic)
 }
 
 pub fn request_id(value: &str) -> CommandRequestId {

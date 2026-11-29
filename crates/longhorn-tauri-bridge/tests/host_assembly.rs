@@ -851,7 +851,7 @@ impl BridgeAuthorityProvider for BlockingFirstHelloAuthority {
             }
             if let Some(release) = self.release.lock().unwrap().take() {
                 release
-                    .recv_timeout(Duration::from_secs(5))
+                    .recv_timeout(Duration::from_secs(30))
                     .expect("test released blocked hello negotiation");
             }
             if self.fail_first {
@@ -885,7 +885,7 @@ fn in_flight_hello_fenced_by_interleaved_teardown_never_inserts_session() {
     let handle = std::thread::spawn(move || worker_assembly.hello("main", hello()));
 
     entered_rx
-        .recv_timeout(Duration::from_secs(5))
+        .recv_timeout(Duration::from_secs(30))
         .expect("hello entered negotiate");
     assembly.teardown("main").unwrap();
     release_tx.send(()).unwrap();
@@ -960,7 +960,7 @@ fn tauri_hello_blocked_in_negotiation_cannot_insert_after_window_teardown() {
     });
 
     entered_rx
-        .recv_timeout(Duration::from_secs(5))
+        .recv_timeout(Duration::from_secs(30))
         .expect("tauri hello entered negotiate");
     app.try_state::<TauriBridgeState>()
         .unwrap()

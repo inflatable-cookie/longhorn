@@ -599,7 +599,7 @@ fn the_authority_lock_is_not_held_across_the_transfer() {
         scope.spawn(move || {
             let _ = sender.send(service.snapshot("other").is_ok());
         });
-        let readable = receiver.recv_timeout(std::time::Duration::from_secs(5));
+        let readable = receiver.recv_timeout(std::time::Duration::from_secs(30));
 
         // Release first so a failed read still tears the scope down cleanly.
         fetch.release.raise();

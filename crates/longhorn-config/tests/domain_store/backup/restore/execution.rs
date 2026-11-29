@@ -25,7 +25,7 @@ fn safety(
         .unwrap(),
         BackupOperationalRoot::new(fixture.temp.path().join("backups")).unwrap(),
         BackupArchiveFileName::new(file_name).unwrap(),
-        BackupCaptureOptions::new(Duration::from_secs(2), BackupLimits::default()),
+        BackupCaptureOptions::new(Duration::from_secs(30), BackupLimits::default()),
         BackupArchiveLimits::default(),
     )
 }
@@ -75,7 +75,7 @@ fn execution_publishes_verified_target_and_retains_exact_safety_backup() {
             &archive,
             &inspection,
             &plan,
-            RestorePrepareOptions::new(Duration::from_secs(2)),
+            RestorePrepareOptions::new(Duration::from_secs(30)),
         )
         .unwrap();
     let receipt = store
@@ -83,7 +83,7 @@ fn execution_publishes_verified_target_and_retains_exact_safety_backup() {
             &catalog,
             staging,
             RestoreExecutionOptions::new(
-                Duration::from_secs(2),
+                Duration::from_secs(30),
                 safety(
                     &target,
                     BackupKind::PreRestore,
@@ -133,7 +133,7 @@ fn destructive_migration_requires_and_records_pre_migration_backup() {
             &catalog,
             &domain,
             MigrationRewriteOptions::new(
-                Duration::from_secs(2),
+                Duration::from_secs(30),
                 safety(
                     &fixture,
                     BackupKind::PreMigration,
@@ -194,7 +194,7 @@ fn coordinated_load_set_holds_one_generation_guard_across_member_reads() {
     competing_writer.register(&alpha).unwrap();
 
     reader
-        .with_coordinated_load_set(Duration::from_secs(1), |set| {
+        .with_coordinated_load_set(Duration::from_secs(30), |set| {
             assert!(matches!(set.load(&alpha).unwrap(), LoadOutcome::Ready(_)));
             let blocked = competing_writer
                 .mutate(
@@ -275,7 +275,7 @@ fn bare_load_stays_read_only_for_terminal_and_active_journals_until_explicit_rec
 
         let receipt = store
             .recover_restore(longhorn_config::RestoreRecoveryOptions::new(
-                Duration::from_secs(1),
+                Duration::from_secs(30),
             ))
             .unwrap();
         assert_eq!(

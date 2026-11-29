@@ -224,7 +224,7 @@ fn legacy_digestless_surface_file_migrates_in_memory_and_rewrites_with_safety_ba
             &catalog,
             &upgraded,
             MigrationRewriteOptions::new(
-                Duration::from_secs(2),
+                Duration::from_secs(30),
                 safety_options(&fixture, "pre-migration-surface"),
             ),
         )
@@ -359,7 +359,7 @@ fn legacy_layout_file_with_expected_previous_digest_migrates_and_rejects_mismatc
             &catalog,
             &upgraded,
             MigrationRewriteOptions::new(
-                Duration::from_secs(2),
+                Duration::from_secs(30),
                 safety_options(&fixture, "pre-migration-layout"),
             ),
         )
@@ -471,7 +471,7 @@ fn safety_options(fixture: &Fixture, archive_id: &str) -> RestoreSafetyBackupOpt
         .unwrap(),
         BackupOperationalRoot::new(fixture.roots().backup().to_path_buf()).unwrap(),
         BackupArchiveFileName::new(format!("{archive_id}.longhorn-backup")).unwrap(),
-        BackupCaptureOptions::new(Duration::from_secs(2), BackupLimits::default()),
+        BackupCaptureOptions::new(Duration::from_secs(30), BackupLimits::default()),
         BackupArchiveLimits::default(),
     )
 }

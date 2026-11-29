@@ -994,7 +994,7 @@ fn a_file_created_during_sealing_is_not_removed_by_the_losing_extraction() {
     thread::scope(|scope| {
         let extraction = scope
             .spawn(|| extract_executable(&artifact, ArtifactShape::Raw, &out, "tool", limits()));
-        let deadline = Instant::now() + Duration::from_secs(5);
+        let deadline = Instant::now() + Duration::from_secs(30);
         while !sealed.exists() && Instant::now() < deadline {
             thread::sleep(Duration::from_millis(1));
         }

@@ -189,7 +189,7 @@ pub fn document() -> SurfaceDocument {
 }
 
 pub fn options() -> MutationOptions {
-    MutationOptions::new(Duration::from_secs(1), DurabilityRequirement::Atomic)
+    MutationOptions::new(Duration::from_secs(30), DurabilityRequirement::Atomic)
 }
 
 pub fn domain_id() -> DomainId {

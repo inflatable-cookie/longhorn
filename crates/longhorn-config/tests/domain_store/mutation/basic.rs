@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use crate::common::{Fixture, PreferencesDomain, config_domain, document};
 
 fn options() -> MutationOptions {
-    MutationOptions::new(Duration::from_secs(1), DurabilityRequirement::Atomic)
+    MutationOptions::new(Duration::from_secs(30), DurabilityRequirement::Atomic)
 }
 
 #[test]

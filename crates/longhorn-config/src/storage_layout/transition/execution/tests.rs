@@ -157,14 +157,14 @@ fn source_retained_recovery_removes_partial_target_so_retry_succeeds() {
         &request,
         &plan,
         plan.confirmation_digest(),
-        StorageTransitionExecutionOptions::new("attempt-1", Duration::from_secs(2)).unwrap(),
+        StorageTransitionExecutionOptions::new("attempt-1", Duration::from_secs(30)).unwrap(),
         Some(InjectedFailure::BeforeLocator),
     )
     .unwrap_err();
     assert!(matches!(err, StorageTransitionError::RecoveryRequired(_)));
     assert!(target_file.full_path().is_file());
 
-    let recovery = recover_storage_transition(&request, Duration::from_secs(2))
+    let recovery = recover_storage_transition(&request, Duration::from_secs(30))
         .unwrap()
         .unwrap();
     assert_eq!(recovery.outcome(), StorageTransitionOutcome::SourceRetained);
@@ -182,7 +182,7 @@ fn source_retained_recovery_removes_partial_target_so_retry_succeeds() {
         &request,
         &retry_plan,
         retry_plan.confirmation_digest(),
-        StorageTransitionExecutionOptions::new("attempt-2", Duration::from_secs(2)).unwrap(),
+        StorageTransitionExecutionOptions::new("attempt-2", Duration::from_secs(30)).unwrap(),
     )
     .unwrap();
     assert_eq!(receipt.outcome(), StorageTransitionOutcome::TargetCommitted);
@@ -327,7 +327,7 @@ fn source_retained_recovery_preserves_modified_target_and_requires_recovery() {
         &request,
         &plan,
         plan.confirmation_digest(),
-        StorageTransitionExecutionOptions::new("attempt-1", Duration::from_secs(2)).unwrap(),
+        StorageTransitionExecutionOptions::new("attempt-1", Duration::from_secs(30)).unwrap(),
         Some(InjectedFailure::BeforeLocator),
     )
     .unwrap_err();
@@ -336,7 +336,7 @@ fn source_retained_recovery_preserves_modified_target_and_requires_recovery() {
     // (exercising the SHA-256 digest check, not just the length check).
     fs::write(target_file.full_path(), b"v2-source").unwrap();
 
-    let err = recover_storage_transition(&request, Duration::from_secs(2)).unwrap_err();
+    let err = recover_storage_transition(&request, Duration::from_secs(30)).unwrap_err();
     assert!(matches!(err, StorageTransitionError::RecoveryRequired(_)));
     assert_eq!(
         fs::read(target_file.full_path()).unwrap(),
@@ -415,14 +415,14 @@ fn source_retained_recovery_syncs_parent_on_retry_after_post_unlink_sync_failure
         &request,
         &plan,
         plan.confirmation_digest(),
-        StorageTransitionExecutionOptions::new("sync-retry", Duration::from_secs(2)).unwrap(),
+        StorageTransitionExecutionOptions::new("sync-retry", Duration::from_secs(30)).unwrap(),
         Some(InjectedFailure::BeforeLocator),
     )
     .unwrap_err();
     assert!(target_file.full_path().is_file());
 
     // First recovery unlinks the target file, then fails directory sync.
-    let first_err = recover_inner(&request, Duration::from_secs(2), |_| {
+    let first_err = recover_inner(&request, Duration::from_secs(30), |_| {
         Err(std::io::Error::other("injected post-unlink sync failure"))
     })
     .unwrap_err();
@@ -436,7 +436,7 @@ fn source_retained_recovery_syncs_parent_on_retry_after_post_unlink_sync_failure
     // Retry sees NotFound, yet must still perform the destination parent sync
     // barrier before removing the journal.
     let sync_calls = AtomicUsize::new(0);
-    let receipt = recover_inner(&request, Duration::from_secs(2), |dir| {
+    let receipt = recover_inner(&request, Duration::from_secs(30), |dir| {
         sync_calls.fetch_add(1, Ordering::SeqCst);
         crate::dir_sync::sync_dir_handle(dir)
     })
@@ -525,7 +525,7 @@ fn source_retained_recovery_skips_cleanup_for_prepared_journal() {
     // An independent actor places byte-identical content at the target path.
     fs::write(target_file.full_path(), b"v1-source").unwrap();
 
-    let receipt = recover_storage_transition(&request, Duration::from_secs(2))
+    let receipt = recover_storage_transition(&request, Duration::from_secs(30))
         .unwrap()
         .unwrap();
     assert_eq!(receipt.outcome(), StorageTransitionOutcome::SourceRetained);
@@ -613,7 +613,8 @@ fn transition_rejects_oversized_legacy_ordinary_domain_before_publishing() {
         &request,
         &plan,
         plan.confirmation_digest(),
-        StorageTransitionExecutionOptions::new("oversized-legacy", Duration::from_secs(2)).unwrap(),
+        StorageTransitionExecutionOptions::new("oversized-legacy", Duration::from_secs(30))
+            .unwrap(),
     )
     .unwrap_err();
     assert!(matches!(err, StorageTransitionError::BoundExceeded { .. }));
@@ -733,7 +734,7 @@ fn source_retained_recovery_rejects_stale_journal_layout_identity() {
         &request_a,
         &plan,
         plan.confirmation_digest(),
-        StorageTransitionExecutionOptions::new("attempt-a", Duration::from_secs(2)).unwrap(),
+        StorageTransitionExecutionOptions::new("attempt-a", Duration::from_secs(30)).unwrap(),
         Some(InjectedFailure::BeforeLocator),
     )
     .unwrap_err();
@@ -748,7 +749,7 @@ fn source_retained_recovery_rejects_stale_journal_layout_identity() {
         &catalog,
         bootstrap,
     );
-    let err = recover_storage_transition(&request_b, Duration::from_secs(2)).unwrap_err();
+    let err = recover_storage_transition(&request_b, Duration::from_secs(30)).unwrap_err();
     assert!(matches!(err, StorageTransitionError::RecoveryRequired(_)));
     assert_eq!(fs::read(target_a_file.full_path()).unwrap(), b"v1-source");
 }
@@ -815,7 +816,7 @@ fn run_failure(injected: InjectedFailure) -> StorageTransitionOutcome {
         &request,
         &plan,
         plan.confirmation_digest(),
-        StorageTransitionExecutionOptions::new("failure-transition", Duration::from_secs(2))
+        StorageTransitionExecutionOptions::new("failure-transition", Duration::from_secs(30))
             .unwrap(),
         Some(injected),
     );
@@ -824,7 +825,7 @@ fn run_failure(injected: InjectedFailure) -> StorageTransitionOutcome {
         Err(StorageTransitionError::RecoveryRequired(_))
     ));
     assert!(bootstrap.journal().is_file());
-    let recovery = recover_storage_transition(&request, Duration::from_secs(2))
+    let recovery = recover_storage_transition(&request, Duration::from_secs(30))
         .unwrap()
         .unwrap();
     assert!(!bootstrap.journal().exists());

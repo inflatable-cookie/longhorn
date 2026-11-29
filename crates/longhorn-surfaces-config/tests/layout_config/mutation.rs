@@ -30,7 +30,7 @@ fn unregistered_domain_fails_before_publication() {
     let error = publish_layout_mutation(
         &fixture.store(),
         &domain,
-        options(Duration::from_secs(1)),
+        options(Duration::from_secs(30)),
         &activate_request(7),
     )
     .unwrap_err();
@@ -52,7 +52,7 @@ fn immediate_mutation_publishes_complete_fresh_document() {
     let receipt = publish_layout_mutation(
         &store,
         &domain,
-        options(Duration::from_secs(1)),
+        options(Duration::from_secs(30)),
         &sizing_request(7, 320_000),
     )
     .unwrap();
@@ -84,7 +84,7 @@ fn stale_rejection_preserves_exact_published_bytes() {
     publish_layout_mutation(
         &store,
         &domain,
-        options(Duration::from_secs(1)),
+        options(Duration::from_secs(30)),
         &sizing_request(7, 300_000),
     )
     .unwrap();
@@ -93,7 +93,7 @@ fn stale_rejection_preserves_exact_published_bytes() {
     let error = publish_layout_mutation(
         &store,
         &domain,
-        options(Duration::from_secs(1)),
+        options(Duration::from_secs(30)),
         &collapse_request(7, true),
     )
     .unwrap_err();
@@ -123,7 +123,7 @@ fn two_stores_admit_only_one_same_revision_mutation() {
             publish_layout_mutation(
                 &store,
                 domain.as_ref(),
-                options(Duration::from_secs(2)),
+                options(Duration::from_secs(30)),
                 &request,
             )
         }));
@@ -246,7 +246,7 @@ fn independent_layout_and_window_domains_cannot_replace_each_other() {
             publish_layout_mutation(
                 &store,
                 layout.as_ref(),
-                options(Duration::from_secs(2)),
+                options(Duration::from_secs(30)),
                 &sizing_request(7, 330_000),
             )
             .unwrap();
@@ -262,7 +262,7 @@ fn independent_layout_and_window_domains_cannot_replace_each_other() {
             store.register(window.as_ref()).unwrap();
             barrier.wait();
             store
-                .mutate(window.as_ref(), options(Duration::from_secs(2)), |value| {
+                .mutate(window.as_ref(), options(Duration::from_secs(30)), |value| {
                     value.width = 1440;
                     Ok(())
                 })

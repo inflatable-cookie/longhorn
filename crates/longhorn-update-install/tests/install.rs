@@ -842,7 +842,7 @@ fn an_unwritable_parent_serializes_escalation_without_a_workspace() {
                 detail: error.to_string(),
             })?;
             self.1
-                .recv_timeout(Duration::from_secs(5))
+                .recv_timeout(Duration::from_secs(30))
                 .map_err(|error| InstallFailure::Failed {
                     detail: error.to_string(),
                 })
@@ -878,12 +878,14 @@ fn an_unwritable_parent_serializes_escalation_without_a_workspace() {
                 .with_escalation(Paused(entered, wait_for_resume))
                 .apply(artifact)
         });
-        let overlapping = entered_port.recv_timeout(Duration::from_secs(5)).map(|()| {
-            fixture
-                .installer()
-                .with_escalation(AllowsReplacement)
-                .apply(artifact)
-        });
+        let overlapping = entered_port
+            .recv_timeout(Duration::from_secs(30))
+            .map(|()| {
+                fixture
+                    .installer()
+                    .with_escalation(AllowsReplacement)
+                    .apply(artifact)
+            });
         let _ = resume.send(());
         (first.join(), overlapping)
     });

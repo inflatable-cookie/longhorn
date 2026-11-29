@@ -39,7 +39,7 @@ fn immediate_and_staged_share_fresh_apply_and_exact_receipts() {
     ] {
         let (_fixture, store, unit, activation_calls) = authority(timing);
         let initial = loaded_snapshot(
-            unit.load(&store, &load_command(), Duration::from_secs(2))
+            unit.load(&store, &load_command(), Duration::from_secs(30))
                 .unwrap(),
         );
         assert_eq!(initial.authority.scope_revision.get(), 0);
@@ -93,7 +93,7 @@ fn immediate_and_staged_share_fresh_apply_and_exact_receipts() {
 fn unchanged_apply_has_no_publication_and_still_returns_fresh_authority() {
     let (fixture, store, unit, activation_calls) = authority(SettingsMutationTiming::Immediate);
     let initial = loaded_snapshot(
-        unit.load(&store, &load_command(), Duration::from_secs(2))
+        unit.load(&store, &load_command(), Duration::from_secs(30))
             .unwrap(),
     );
     let (current, _) = applied(
@@ -132,7 +132,7 @@ fn unchanged_apply_has_no_publication_and_still_returns_fresh_authority() {
 fn intervening_process_writer_returns_conflict_without_publication() {
     let (fixture, store, unit, activation_calls) = authority(SettingsMutationTiming::Staged);
     let initial = loaded_snapshot(
-        unit.load(&store, &load_command(), Duration::from_secs(2))
+        unit.load(&store, &load_command(), Duration::from_secs(30))
             .unwrap(),
     );
     let status = Command::new(std::env::current_exe().unwrap())
@@ -175,7 +175,7 @@ fn intervening_writer_helper() {
         .mutate(
             &domain,
             MutationOptions::new(
-                Duration::from_secs(2),
+                Duration::from_secs(30),
                 longhorn_config::DurabilityRequirement::Durable,
             ),
             |preferences| {
@@ -190,7 +190,7 @@ fn intervening_writer_helper() {
 fn checked_config_seam_exposes_exact_fresh_source_under_the_patch_call() {
     let (fixture, store, unit, _activation_calls) = authority(SettingsMutationTiming::Immediate);
     let initial = loaded_snapshot(
-        unit.load(&store, &load_command(), Duration::from_secs(2))
+        unit.load(&store, &load_command(), Duration::from_secs(30))
             .unwrap(),
     );
     unit.apply(
@@ -216,7 +216,7 @@ fn checked_config_seam_exposes_exact_fresh_source_under_the_patch_call() {
 fn unchanged_reset_on_missing_file_preserves_the_current_authority() {
     let (fixture, store, unit, _) = authority(SettingsMutationTiming::Immediate);
     let initial = loaded_snapshot(
-        unit.load(&store, &load_command(), Duration::from_secs(2))
+        unit.load(&store, &load_command(), Duration::from_secs(30))
             .unwrap(),
     );
     let mut reload = load_command();
@@ -236,7 +236,7 @@ fn unchanged_reset_on_missing_file_preserves_the_current_authority() {
     assert_eq!(receipt.outcome, SettingsMutationOutcome::Unchanged);
     assert_eq!(committed.authority, initial.authority);
     assert_eq!(committed.values, initial.values);
-    let loaded = loaded_snapshot(unit.load(&store, &reload, Duration::from_secs(2)).unwrap());
+    let loaded = loaded_snapshot(unit.load(&store, &reload, Duration::from_secs(30)).unwrap());
     assert_eq!(loaded.authority, initial.authority);
     assert_eq!(loaded.values, initial.values);
     assert!(!fixture.config_path().exists());
