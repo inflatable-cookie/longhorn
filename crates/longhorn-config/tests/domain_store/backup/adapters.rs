@@ -342,14 +342,14 @@ fn loophole_soundcheck_and_minimal_shell_fixtures_round_trip_without_library_sch
             &archive,
             &inspection,
             &plan,
-            RestorePrepareOptions::new(Duration::from_secs(2)),
+            RestorePrepareOptions::new(Duration::from_secs(30)),
         )
         .unwrap();
     target_store
         .execute_restore(
             &target_catalog,
             staging,
-            RestoreExecutionOptions::new(Duration::from_secs(2), safety_options(&target)),
+            RestoreExecutionOptions::new(Duration::from_secs(30), safety_options(&target)),
         )
         .unwrap();
     for domain in target_domains {

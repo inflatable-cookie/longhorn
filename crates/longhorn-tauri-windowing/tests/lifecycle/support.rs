@@ -144,6 +144,19 @@ impl TestSink {
         self.requests.lock().unwrap().clone()
     }
 
+    pub(super) fn complete_held_flushes(&self) -> bool {
+        let mut held = self.held.lock().unwrap();
+        if held.is_empty() {
+            return false;
+        }
+        for sender in held.drain(..) {
+            sender
+                .send(WindowPlacementFlushCompletion::Succeeded)
+                .unwrap();
+        }
+        true
+    }
+
     pub(super) fn set_stage_hook(&self, hook: Arc<dyn Fn() + Send + Sync>) {
         *self.stage_hook.lock().unwrap() = Some(hook);
     }

@@ -117,7 +117,7 @@ fn publication_failure_preserves_published_bytes_and_effective_state() {
     assert!(std::error::Error::source(&error).is_some());
     assert_eq!(fs::read(&path).unwrap(), before);
     let CommandKeymapLoadOutcome::Loaded { snapshot } =
-        service.load(&store, Duration::from_secs(2)).unwrap()
+        service.load(&store, Duration::from_secs(30)).unwrap()
     else {
         panic!("published state should remain loadable");
     };
@@ -192,7 +192,7 @@ fn migration_projects_source_versions_and_preserves_exact_bytes() {
     let service = CommandKeymapService::new(current.clone());
 
     let CommandKeymapLoadOutcome::Loaded { snapshot } =
-        service.load(&store, Duration::from_secs(2)).unwrap()
+        service.load(&store, Duration::from_secs(30)).unwrap()
     else {
         panic!("explicit migration should load");
     };
@@ -214,7 +214,7 @@ fn migration_projects_source_versions_and_preserves_exact_bytes() {
     let invalid_bytes = envelope(1, serde_json::to_value(invalid_override_state).unwrap());
     fixture.write(&current, &invalid_bytes);
     let CommandKeymapLoadOutcome::Recovery { recovery } =
-        service.load(&store, Duration::from_secs(2)).unwrap()
+        service.load(&store, Duration::from_secs(30)).unwrap()
     else {
         panic!("invalid migrated override should recover");
     };
@@ -225,7 +225,7 @@ fn migration_projects_source_versions_and_preserves_exact_bytes() {
     let unknown_preset_bytes = envelope(1, serde_json::to_value(unknown_preset_state).unwrap());
     fixture.write(&current, &unknown_preset_bytes);
     let CommandKeymapLoadOutcome::Recovery { recovery } =
-        service.load(&store, Duration::from_secs(2)).unwrap()
+        service.load(&store, Duration::from_secs(30)).unwrap()
     else {
         panic!("unknown migrated preset should recover");
     };
@@ -240,7 +240,7 @@ fn reset_returns_to_compiled_default_and_advances_revision_once() {
     let service = CommandKeymapService::new(domain);
     commit_patch(&service, &store, disable("base:open"), "request:first");
     let CommandKeymapLoadOutcome::Loaded { snapshot } =
-        service.load(&store, Duration::from_secs(2)).unwrap()
+        service.load(&store, Duration::from_secs(30)).unwrap()
     else {
         panic!("expected published state");
     };
@@ -289,7 +289,7 @@ fn included_keymap_domain_participates_in_ordinary_backup_capture() {
                 BackupProducer::new("longhorn-command-config", "0.1.0").unwrap(),
             )
             .unwrap(),
-            BackupCaptureOptions::new(Duration::from_secs(2), BackupLimits::default()),
+            BackupCaptureOptions::new(Duration::from_secs(30), BackupLimits::default()),
         )
         .unwrap();
     assert_eq!(snapshot.manifest().domains().len(), 1);

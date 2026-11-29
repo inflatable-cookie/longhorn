@@ -140,7 +140,8 @@ fn ordinary_transition_is_locator_last_and_retains_only_registered_source_paths(
         &request,
         &plan,
         plan.confirmation_digest(),
-        StorageTransitionExecutionOptions::new("transition-stale", Duration::from_secs(2)).unwrap(),
+        StorageTransitionExecutionOptions::new("transition-stale", Duration::from_secs(30))
+            .unwrap(),
     )
     .unwrap_err();
     assert!(
@@ -155,7 +156,7 @@ fn ordinary_transition_is_locator_last_and_retains_only_registered_source_paths(
         &request,
         &plan,
         plan.confirmation_digest(),
-        StorageTransitionExecutionOptions::new("transition-ordinary", Duration::from_secs(2))
+        StorageTransitionExecutionOptions::new("transition-ordinary", Duration::from_secs(30))
             .unwrap(),
     )
     .unwrap();
@@ -192,14 +193,14 @@ fn ordinary_transition_is_locator_last_and_retains_only_registered_source_paths(
     assert_eq!(cleanup.paths(), [settings.path(&fixture.source)]);
     assert!(!cleanup.paths().contains(&unknown));
     let cleaned =
-        apply_storage_transition_cleanup(&request, &receipt, &cleanup, Duration::from_secs(2))
+        apply_storage_transition_cleanup(&request, &receipt, &cleanup, Duration::from_secs(30))
             .unwrap();
     assert_eq!(cleaned.deleted_paths(), [settings.path(&fixture.source)]);
     assert!(!settings.path(&fixture.source).exists());
     assert_eq!(fs::read(&unknown).unwrap(), b"preserve-me");
 
     let repeated =
-        apply_storage_transition_cleanup(&request, &receipt, &cleanup, Duration::from_secs(2))
+        apply_storage_transition_cleanup(&request, &receipt, &cleanup, Duration::from_secs(30))
             .unwrap();
     assert_eq!(
         repeated.already_absent_paths(),

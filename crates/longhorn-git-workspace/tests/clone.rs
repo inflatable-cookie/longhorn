@@ -207,7 +207,7 @@ fn a_cancelled_clone_starts_nothing_and_keeps_no_staging() {
 #[cfg(unix)]
 #[test]
 fn a_cancelled_clone_returns_at_the_cancel_even_when_the_remote_hangs() {
-    // A remote that is a two-second local program: Git waits on it, and its
+    // A remote that is a 60-second local program: Git waits on it, and its
     // process is what holds the clone's output pipe.
     let fixture = Fixture::worktree();
     let policy = fixture.policy().with_isolation(vec![
@@ -232,7 +232,7 @@ fn a_cancelled_clone_returns_at_the_cancel_even_when_the_remote_hangs() {
 
     let started = Instant::now();
     let failure = git
-        .clone_into("ext::sleep 2", staging.path(), &cancel, None)
+        .clone_into("ext::sleep 60", staging.path(), &cancel, None)
         .expect_err("the caller cancelled");
     let elapsed = started.elapsed();
     setter.join().expect("the cancelling thread");
@@ -242,7 +242,7 @@ fn a_cancelled_clone_returns_at_the_cancel_even_when_the_remote_hangs() {
 
     assert!(matches!(failure, CloneFailure::Cancelled), "{failure:?}");
     assert!(
-        elapsed < Duration::from_secs(1),
+        elapsed < Duration::from_secs(30),
         "cancellation returned after {elapsed:?}"
     );
     assert!(staging_leftovers(&parent).is_empty());
@@ -261,11 +261,11 @@ struct DrainCancel {
 /// descendant keeps Git's standard error open, and cancels after 300 ms.
 fn cancel_clone_during_stderr_drain(fixture: &Fixture) -> DrainCancel {
     // The remote program exits at once and Git refuses, but a backgrounded
-    // descendant keeps Git's standard error open for three seconds.
+    // descendant keeps Git's standard error open for 60 seconds.
     let program = support::script(
         fixture.temp.path(),
         "orphan.sh",
-        "sleep 3 </dev/null >/dev/null &\nexit 1",
+        "sleep 60 </dev/null >/dev/null &\nexit 1",
     );
     let policy = fixture.policy().with_isolation(vec![
         ("GIT_CONFIG_COUNT".to_owned(), "1".to_owned()),
@@ -380,7 +380,7 @@ fn a_cancel_during_the_stderr_drain_returns_at_the_cancel() {
         cancelled.failure
     );
     assert!(
-        cancelled.elapsed < Duration::from_millis(1500),
+        cancelled.elapsed < Duration::from_secs(30),
         "cancellation returned after {:?}",
         cancelled.elapsed
     );

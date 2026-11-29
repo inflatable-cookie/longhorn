@@ -62,7 +62,7 @@ fn path_string(path: &std::path::Path) -> String {
 }
 
 async fn wait_pending(registry: &SelectionRegistry) -> PendingSelection {
-    let deadline = Instant::now() + Duration::from_secs(2);
+    let deadline = Instant::now() + Duration::from_secs(30);
     loop {
         if let Some(pending) = registry.pending().into_iter().next() {
             return pending;
@@ -160,7 +160,7 @@ async fn reject_yields_plugin_null() {
     }
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn expiry_fails_typed_and_settles_once() {
     let harness = harness_with(SelectionRegistry::with_ttl(
         "app:1",
@@ -173,6 +173,7 @@ async fn expiry_fails_typed_and_settles_once() {
         save_args(),
     );
     let pending = wait_pending(&harness.registry).await;
+    tokio::time::advance(Duration::from_millis(200)).await;
     match begin.await.unwrap() {
         HostSelection::Agent(Err(error)) => {
             let body: Value = serde_json::to_value(error).unwrap();

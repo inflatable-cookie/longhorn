@@ -48,7 +48,7 @@ fn preparation_rejects_stale_current_state_under_coordination() {
             &archive,
             &inspection,
             &plan,
-            RestorePrepareOptions::new(Duration::from_secs(2)),
+            RestorePrepareOptions::new(Duration::from_secs(30)),
         ),
         Err(RestorePrepareError::StaleCurrent { .. })
     ));
@@ -142,7 +142,7 @@ fn staging_is_complete_current_schema_all_or_nothing_and_never_publishes() {
             &archive,
             &inspection,
             &plan,
-            RestorePrepareOptions::new(Duration::from_secs(2)),
+            RestorePrepareOptions::new(Duration::from_secs(30)),
         ),
         Err(RestorePrepareError::DomainStagingFailed { .. })
     ));
@@ -155,7 +155,7 @@ fn staging_is_complete_current_schema_all_or_nothing_and_never_publishes() {
             &archive,
             &inspection,
             &plan,
-            RestorePrepareOptions::new(Duration::from_secs(2)),
+            RestorePrepareOptions::new(Duration::from_secs(30)),
         )
         .unwrap();
     assert_eq!(staging.receipt().selected(), 2);
@@ -208,7 +208,7 @@ fn unchanged_targets_stage_without_requesting_publication() {
             &archive,
             &inspection,
             &plan,
-            RestorePrepareOptions::new(Duration::from_secs(2)),
+            RestorePrepareOptions::new(Duration::from_secs(30)),
         )
         .unwrap();
     assert_eq!(staging.receipt().unchanged(), 1);

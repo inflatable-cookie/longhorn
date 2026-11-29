@@ -63,6 +63,7 @@ longhorn-tauri-agent-control = { path = ".", features = ["agent-control"] }
 serde_json.workspace = true
 tauri = { workspace = true, features = ["test"] }
 tempfile.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
 
 # `deny`, not the workspace's `forbid`: the macOS capture bridge crosses
 # into WKWebView through objc2's unsafe FFI (`takeSnapshot…`,

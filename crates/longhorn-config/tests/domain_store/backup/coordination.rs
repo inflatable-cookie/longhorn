@@ -75,7 +75,7 @@ fn pending_debounce_is_absent_until_the_host_forces_flush() {
     let debounce_policy = DebouncePolicy::new(
         Duration::from_secs(1),
         size_of::<bool>(),
-        MutationOptions::new(Duration::from_secs(1), DurabilityRequirement::Atomic),
+        MutationOptions::new(Duration::from_secs(30), DurabilityRequirement::Atomic),
     )
     .unwrap();
     let mut lane = DebouncedMutation::new(
@@ -244,7 +244,7 @@ fn helper_process_mutation_waits_for_the_capture_cut() {
     store
         .mutate(
             &domain,
-            MutationOptions::new(Duration::from_secs(1), DurabilityRequirement::Atomic),
+            MutationOptions::new(Duration::from_secs(30), DurabilityRequirement::Atomic),
             |value| {
                 value.name = "after-release".into();
                 Ok(())

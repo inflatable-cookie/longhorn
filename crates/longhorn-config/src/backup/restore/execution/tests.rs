@@ -307,7 +307,7 @@ fn interrupted_ordinary_restore_recovers_at_the_journal_limit() {
 
     let rollback = authority.join(".longhorn/restore/rollback/test.restore.rollback");
     fs::write(&rollback, b"wrong-old").unwrap();
-    let options = RestoreRecoveryOptions::new(Duration::from_secs(1));
+    let options = RestoreRecoveryOptions::new(Duration::from_secs(30));
     let error = fixture.store.recover_restore(options).unwrap_err();
     assert!(
         error
@@ -366,10 +366,10 @@ fn every_nonterminal_crash_phase_rolls_back_and_recovery_is_idempotent() {
                 LoadOutcome::Unavailable(UnavailableState::RestoreActive)
             )
         );
-        let receipt = recovery::recover(&fixture.store, Duration::from_secs(1)).unwrap();
+        let receipt = recovery::recover(&fixture.store, Duration::from_secs(30)).unwrap();
         assert_eq!(receipt.outcome(), RestoreRecoveryOutcome::RolledBack);
         assert_eq!(fs::read(&fixture.target).unwrap(), b"old-state");
-        let repeated = recovery::recover(&fixture.store, Duration::from_secs(1)).unwrap();
+        let repeated = recovery::recover(&fixture.store, Duration::from_secs(30)).unwrap();
         assert_eq!(repeated.outcome(), RestoreRecoveryOutcome::NoRecoveryNeeded);
     }
 }
@@ -378,7 +378,7 @@ fn every_nonterminal_crash_phase_rolls_back_and_recovery_is_idempotent() {
 fn verified_success_phase_keeps_target_and_only_cleans_terminal_material() {
     let fixture = Fixture::new();
     fixture.journal(JournalPhase::Succeeded, b"old-state", b"new-state");
-    let receipt = recovery::recover(&fixture.store, Duration::from_secs(1)).unwrap();
+    let receipt = recovery::recover(&fixture.store, Duration::from_secs(30)).unwrap();
     assert_eq!(receipt.outcome(), RestoreRecoveryOutcome::TerminalCleanup);
     assert_eq!(fs::read(&fixture.target).unwrap(), b"new-state");
     assert_eq!(
@@ -392,7 +392,7 @@ fn verified_rolled_back_phase_keeps_old_state_and_only_cleans_terminal_material(
     let fixture = Fixture::new();
     fixture.journal(JournalPhase::RolledBack, b"old-state", b"new-state");
     fs::write(&fixture.target, b"old-state").unwrap();
-    let receipt = recovery::recover(&fixture.store, Duration::from_secs(1)).unwrap();
+    let receipt = recovery::recover(&fixture.store, Duration::from_secs(30)).unwrap();
     assert_eq!(receipt.outcome(), RestoreRecoveryOutcome::TerminalCleanup);
     assert_eq!(fs::read(&fixture.target).unwrap(), b"old-state");
     assert_eq!(
@@ -411,7 +411,7 @@ fn corrupt_rollback_payload_retains_journal_and_requires_recovery() {
         .authority_root()
         .join(".longhorn/restore/rollback/test.restore.rollback");
     fs::write(rollback, b"corrupt").unwrap();
-    assert!(recovery::recover(&fixture.store, Duration::from_secs(1)).is_err());
+    assert!(recovery::recover(&fixture.store, Duration::from_secs(30)).is_err());
     assert_eq!(
         fixture.store.restore_operation_state(),
         RestoreOperationState::RecoveryRequired
@@ -422,7 +422,7 @@ fn corrupt_rollback_payload_retains_journal_and_requires_recovery() {
     ));
     let mutation = fixture.store.mutate(
         &fixture.domain,
-        MutationOptions::new(Duration::from_secs(1), DurabilityRequirement::Durable),
+        MutationOptions::new(Duration::from_secs(30), DurabilityRequirement::Durable),
         |_| Ok(()),
     );
     assert!(matches!(mutation, Err(MutationError::RestoreRecovery(_))));

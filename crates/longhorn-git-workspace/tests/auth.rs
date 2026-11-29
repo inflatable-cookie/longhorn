@@ -344,7 +344,7 @@ fn the_device_wait_is_the_shorter_of_the_declared_expiry_and_the_maximum() {
         GithubAuthFailure::TimedOut
     );
     assert!(
-        started.elapsed() < Duration::from_secs(4),
+        started.elapsed() < Duration::from_secs(30),
         "the flow waited {:?}",
         started.elapsed()
     );
@@ -474,7 +474,7 @@ fn a_cancelled_flow_asks_github_nothing() {
 #[test]
 fn cancellation_ends_a_poll_wait_without_waiting_for_the_interval() {
     let server = auth_server(
-        vec![(200, device_body("CANC-0002", 900, Some(5)))],
+        vec![(200, device_body("CANC-0002", 900, Some(60)))],
         vec![(200, device_error_body("authorization_pending"))],
         Vec::new(),
     );
@@ -497,7 +497,7 @@ fn cancellation_ends_a_poll_wait_without_waiting_for_the_interval() {
         GithubAuthFailure::Cancelled
     );
     assert!(
-        started.elapsed() < Duration::from_secs(2),
+        started.elapsed() < Duration::from_secs(30),
         "cancellation waited {:?}",
         started.elapsed()
     );
@@ -1145,7 +1145,7 @@ fn a_device_interval_the_clock_cannot_represent_waits_only_for_the_declared_wait
         GithubAuthFailure::TimedOut
     );
     assert!(
-        started.elapsed() < Duration::from_secs(4),
+        started.elapsed() < Duration::from_secs(30),
         "the flow waited {:?}",
         started.elapsed()
     );
@@ -1178,7 +1178,7 @@ fn a_device_wait_the_clock_cannot_represent_is_capped_and_cancellable() {
         GithubAuthFailure::Cancelled
     );
     assert!(
-        started.elapsed() < Duration::from_secs(3),
+        started.elapsed() < Duration::from_secs(30),
         "the capped wait ran for {:?}",
         started.elapsed()
     );

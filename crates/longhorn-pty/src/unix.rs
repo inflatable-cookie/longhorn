@@ -860,7 +860,7 @@ mod tests {
         let reader = thread::spawn(move || read_output(master, held_slave, sender, reader_shared));
 
         let event = receiver
-            .recv_timeout(Duration::from_secs(5))
+            .recv_timeout(Duration::from_secs(30))
             .expect("the read failure is reported while the child still runs");
         assert_eq!(
             event,

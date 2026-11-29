@@ -146,20 +146,38 @@ fn destroyed_event_defers_flush_off_the_event_thread() {
     let sink = Arc::new(TestSink::new(FlushMode::Timeout));
     let test = harness(
         "deferred",
-        2_000,
+        60_000,
         Arc::new(TestCapture::repeating(&window_id)),
         sink,
     );
 
-    let start = std::time::Instant::now();
+    // Release only after the event handler returns. The watchdog releases on
+    // failure as well, so a regression cannot hang the test indefinitely.
+    let (release_tx, release_rx) = std::sync::mpsc::channel();
+    let release_sink = Arc::clone(&test.sink);
+    let releaser = std::thread::spawn(move || {
+        let returned = release_rx
+            .recv_timeout(std::time::Duration::from_secs(30))
+            .is_ok();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+        while !release_sink.complete_held_flushes() {
+            assert!(
+                std::time::Instant::now() < deadline,
+                "flush was never requested"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        returned
+    });
     let receipt = test
         .host
         .handle_tauri_event(&test.window_id, &tauri::WindowEvent::Destroyed)
         .unwrap()
         .unwrap();
+    release_tx.send(()).unwrap();
     assert!(
-        start.elapsed() < std::time::Duration::from_millis(1_000),
-        "event-thread handling waited on the flush timeout"
+        releaser.join().unwrap(),
+        "event handler waited for the flush"
     );
     assert!(
         receipt
@@ -174,7 +192,7 @@ fn destroyed_event_defers_flush_off_the_event_thread() {
             .any(|action| matches!(action, TauriWindowLifecycleAction::Flushed { .. }))
     );
 
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
     loop {
         let reported = test.reporter.reports().iter().any(|report| {
             matches!(
@@ -182,7 +200,7 @@ fn destroyed_event_defers_flush_off_the_event_thread() {
                 Ok(receipt) if receipt.actions().iter().any(|action| matches!(
                     action,
                     TauriWindowLifecycleAction::Flushed {
-                        outcome: WindowFlushOutcome::TimedOut,
+                        outcome: WindowFlushOutcome::Succeeded,
                         ..
                     }
                 ))

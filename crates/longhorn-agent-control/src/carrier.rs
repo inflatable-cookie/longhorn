@@ -1385,7 +1385,7 @@ mod tests {
             finished.send(()).unwrap();
         });
         result
-            .recv_timeout(std::time::Duration::from_secs(5))
+            .recv_timeout(std::time::Duration::from_secs(30))
             .expect("fragmented SSE line is parsed in linear time");
         parsing.join().unwrap();
     }

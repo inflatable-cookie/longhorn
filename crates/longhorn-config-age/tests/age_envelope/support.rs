@@ -127,7 +127,7 @@ pub(crate) fn encoded_archive(
                 BackupProducer::new("longhorn-config-age", "0.1.0").unwrap(),
             )
             .unwrap(),
-            BackupCaptureOptions::new(Duration::from_secs(2), BackupLimits::default()),
+            BackupCaptureOptions::new(Duration::from_secs(30), BackupLimits::default()),
         )
         .unwrap();
     encode_backup_archive(&snapshot, BackupArchiveLimits::default()).unwrap()

@@ -40,7 +40,7 @@ fn forced_policy_keeps_configured_value_visible_but_blocks_mutation() {
         })
         .unwrap();
     let snapshot = loaded_snapshot(
-        unit.load(&store, &load_command(), Duration::from_secs(2))
+        unit.load(&store, &load_command(), Duration::from_secs(30))
             .unwrap(),
     );
     let theme = snapshot
@@ -108,7 +108,7 @@ fn constrained_read_only_hidden_and_unsupported_targets_fail_before_patch() {
     for (policy, entry, value, expected) in cases {
         let (fixture, store, unit, activation_calls) = authority(policy);
         let snapshot = loaded_snapshot(
-            unit.load(&store, &load_command(), Duration::from_secs(2))
+            unit.load(&store, &load_command(), Duration::from_secs(30))
                 .unwrap(),
         );
         let result = unit
@@ -137,7 +137,7 @@ fn invalid_staged_intent_changes_no_bytes() {
         })
         .unwrap();
     let snapshot = loaded_snapshot(
-        unit.load(&store, &load_command(), Duration::from_secs(2))
+        unit.load(&store, &load_command(), Duration::from_secs(30))
             .unwrap(),
     );
     let before = fs::read(fixture.config_path()).unwrap();
@@ -180,7 +180,7 @@ fn reset_removes_only_named_override_and_preserves_other_authorities() {
     let other_path = fixture.temp.path().join("config/preferences/other.json");
     let other_before = fs::read(&other_path).unwrap();
     let snapshot = loaded_snapshot(
-        unit.load(&store, &load_command(), Duration::from_secs(2))
+        unit.load(&store, &load_command(), Duration::from_secs(30))
             .unwrap(),
     );
     let (committed, receipt) = applied(

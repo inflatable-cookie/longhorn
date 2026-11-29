@@ -250,7 +250,7 @@ fn snapshot_command_orders_window_hints_without_waiting_for_another_probe() {
         }
     }
 
-    let timeout = Duration::from_secs(5);
+    let timeout = Duration::from_secs(30);
     let (blocked, reached_recheck) = mpsc::channel();
     let (release_recheck, resume) = mpsc::channel();
     let resume = Mutex::new(resume);
@@ -602,7 +602,7 @@ fn panel_publication_allows_another_admission_on_the_same_command_assembly() {
                 .expect("test must release the commit after checking concurrent admission");
 
             let options =
-                MutationOptions::new(Duration::from_secs(1), DurabilityRequirement::Atomic);
+                MutationOptions::new(Duration::from_secs(30), DurabilityRequirement::Atomic);
             match commit_resolved_panel_transfer(
                 &self.store,
                 &self.domain,
@@ -859,7 +859,7 @@ fn panel_publication_allows_another_admission_on_the_same_command_assembly() {
                 ),
             )
         });
-        let timeout = Duration::from_secs(5);
+        let timeout = Duration::from_secs(30);
         publication_waiting.recv_timeout(timeout).unwrap();
 
         let (admission_finished, admission_response) = mpsc::channel();

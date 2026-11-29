@@ -507,7 +507,7 @@ fn a_file_broken_after_a_good_load_keeps_the_last_good_value_and_the_bytes() {
 // --- read-only refusals ---------------------------------------------------
 
 fn mutation_options() -> MutationOptions {
-    MutationOptions::new(Duration::from_secs(1), DurabilityRequirement::Atomic)
+    MutationOptions::new(Duration::from_secs(30), DurabilityRequirement::Atomic)
 }
 
 #[test]
@@ -606,7 +606,7 @@ fn destructive_migration_rewrite_refuses_a_toml_domain() {
             &catalog,
             &domain,
             MigrationRewriteOptions::new(
-                Duration::from_secs(2),
+                Duration::from_secs(30),
                 safety_options(&fixture, "pre-migration-toml"),
             ),
         )
@@ -635,7 +635,7 @@ fn safety_options(fixture: &Fixture, archive_id: &str) -> RestoreSafetyBackupOpt
         .unwrap(),
         BackupOperationalRoot::new(fixture.backups.clone()).unwrap(),
         BackupArchiveFileName::new(format!("{archive_id}.longhorn-backup")).unwrap(),
-        BackupCaptureOptions::new(Duration::from_secs(2), BackupLimits::default()),
+        BackupCaptureOptions::new(Duration::from_secs(30), BackupLimits::default()),
         BackupArchiveLimits::default(),
     )
 }
@@ -742,7 +742,7 @@ fn backup_records_a_toml_domain_as_an_explicit_exclusion() {
             &catalog,
             &BackupScope::AllRegistered,
             capture_metadata("cli-backup-1"),
-            BackupCaptureOptions::new(Duration::from_secs(2), BackupLimits::default()),
+            BackupCaptureOptions::new(Duration::from_secs(30), BackupLimits::default()),
         )
         .unwrap();
 
@@ -776,7 +776,7 @@ fn backup_catalog_include_refuses_a_toml_domain() {
             &catalog,
             &BackupScope::AllRegistered,
             capture_metadata("cli-backup-2"),
-            BackupCaptureOptions::new(Duration::from_secs(2), BackupLimits::default()),
+            BackupCaptureOptions::new(Duration::from_secs(30), BackupLimits::default()),
         )
         .unwrap_err();
     assert_eq!(
@@ -811,7 +811,7 @@ fn restore_inspection_refuses_an_ordinary_target_for_a_toml_domain() {
             &donor_catalog,
             &BackupScope::AllRegistered,
             capture_metadata("cli-donor"),
-            BackupCaptureOptions::new(Duration::from_secs(2), BackupLimits::default()),
+            BackupCaptureOptions::new(Duration::from_secs(30), BackupLimits::default()),
         )
         .unwrap();
     let encoded = encode_backup_archive(&snapshot, BackupArchiveLimits::default()).unwrap();

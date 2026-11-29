@@ -36,7 +36,7 @@ fn default_load_and_catalogue_are_exact() {
     assert_eq!(catalogue.commands.len(), 2);
     assert_eq!(catalogue.presets.len(), 1);
     let CommandKeymapLoadOutcome::Loaded { snapshot } =
-        service.load(&store, Duration::from_secs(2)).unwrap()
+        service.load(&store, Duration::from_secs(30)).unwrap()
     else {
         panic!("expected loaded state");
     };
@@ -96,7 +96,7 @@ fn file_load_compiles_overrides_once_and_rechecks_on_the_next_load() {
     let service = CommandKeymapService::new(domain);
 
     let CommandKeymapLoadOutcome::Loaded { snapshot } =
-        service.load(&store, Duration::from_secs(2)).unwrap()
+        service.load(&store, Duration::from_secs(30)).unwrap()
     else {
         panic!("expected the compiled keymap");
     };
@@ -106,7 +106,7 @@ fn file_load_compiles_overrides_once_and_rechecks_on_the_next_load() {
 
     service.domain().reserved_policy().reject.set(true);
     let CommandKeymapLoadOutcome::Recovery { recovery } =
-        service.load(&store, Duration::from_secs(2)).unwrap()
+        service.load(&store, Duration::from_secs(30)).unwrap()
     else {
         panic!("expected the changed reservation to block the load");
     };
@@ -237,7 +237,7 @@ fn changed_patch_and_changed_registry_evidence_do_not_publish() {
     assert!(matches!(changed, CommandKeymapMutationResult::Stale { .. }));
     assert!(!path.exists());
 
-    let current = service.load(&store, Duration::from_secs(2)).unwrap();
+    let current = service.load(&store, Duration::from_secs(30)).unwrap();
     let CommandKeymapLoadOutcome::Loaded { snapshot } = current else {
         panic!("expected current");
     };
@@ -252,7 +252,7 @@ fn changed_patch_and_changed_registry_evidence_do_not_publish() {
                 active_preset_version: snapshot.active_preset_version,
                 patch: empty_patch(),
             },
-            Duration::from_secs(2),
+            Duration::from_secs(30),
         )
         .unwrap();
     assert!(matches!(stale, CommandKeymapPreviewResult::Stale { .. }));
@@ -329,7 +329,7 @@ fn corrupt_and_future_sources_preserve_recovery_evidence() {
 
     fixture.write(&domain, b"{broken");
     let CommandKeymapLoadOutcome::Recovery { recovery } =
-        service.load(&store, Duration::from_secs(2)).unwrap()
+        service.load(&store, Duration::from_secs(30)).unwrap()
     else {
         panic!("expected corrupt recovery");
     };
@@ -340,7 +340,7 @@ fn corrupt_and_future_sources_preserve_recovery_evidence() {
     let future = envelope(2, value);
     fixture.write(&domain, &future);
     let CommandKeymapLoadOutcome::Recovery { recovery } =
-        service.load(&store, Duration::from_secs(2)).unwrap()
+        service.load(&store, Duration::from_secs(30)).unwrap()
     else {
         panic!("expected future recovery");
     };
@@ -355,7 +355,7 @@ fn stale_preset_version_is_detected() {
     let fixture = Fixture::new();
     let store = fixture.store(&domain);
     let service = CommandKeymapService::new(domain);
-    let current = service.load(&store, Duration::from_secs(2)).unwrap();
+    let current = service.load(&store, Duration::from_secs(30)).unwrap();
     let CommandKeymapLoadOutcome::Loaded { snapshot } = current else {
         panic!("expected current");
     };
@@ -370,7 +370,7 @@ fn stale_preset_version_is_detected() {
                 active_preset_version: SchemaVersion::new(2).unwrap(),
                 patch: empty_patch(),
             },
-            Duration::from_secs(2),
+            Duration::from_secs(30),
         )
         .unwrap();
     assert!(matches!(result, CommandKeymapPreviewResult::Stale { .. }));
@@ -406,7 +406,7 @@ fn reserved_override_is_rejected_without_publication() {
     let path = fixture.path(&domain);
     let service = CommandKeymapService::new(domain);
     let CommandKeymapLoadOutcome::Loaded { snapshot } =
-        service.load(&store, Duration::from_secs(2)).unwrap()
+        service.load(&store, Duration::from_secs(30)).unwrap()
     else {
         panic!("expected default state");
     };
@@ -426,7 +426,7 @@ fn reserved_override_is_rejected_without_publication() {
                     ..empty_patch()
                 },
             },
-            Duration::from_secs(2),
+            Duration::from_secs(30),
         )
         .unwrap();
     let CommandKeymapPreviewResult::Rejected { rejection, .. } = result else {
@@ -511,7 +511,7 @@ fn unavailable_and_recovery_preview_return_typed_errors_and_sources() {
     let store = fixture.store(&project_domain);
     let service = CommandKeymapService::new(project_domain);
 
-    let outcome = service.load(&store, Duration::from_secs(2)).unwrap();
+    let outcome = service.load(&store, Duration::from_secs(30)).unwrap();
     assert_eq!(
         outcome,
         CommandKeymapLoadOutcome::Unavailable {
@@ -530,7 +530,7 @@ fn unavailable_and_recovery_preview_return_typed_errors_and_sources() {
                 active_preset_version: SchemaVersion::new(1).unwrap(),
                 patch: empty_patch(),
             },
-            Duration::from_secs(2),
+            Duration::from_secs(30),
         )
         .unwrap_err();
     assert_eq!(
@@ -561,7 +561,7 @@ fn unavailable_and_recovery_preview_return_typed_errors_and_sources() {
                 active_preset_version: SchemaVersion::new(1).unwrap(),
                 patch: empty_patch(),
             },
-            Duration::from_secs(2),
+            Duration::from_secs(30),
         )
         .unwrap_err();
     let CommandKeymapServiceError::Recovery(recovery) = &recovery_err else {

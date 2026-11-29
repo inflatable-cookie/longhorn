@@ -157,7 +157,7 @@ pub(crate) fn reset_command(
 }
 
 pub(crate) fn options() -> MutationOptions {
-    MutationOptions::new(Duration::from_secs(2), DurabilityRequirement::Durable)
+    MutationOptions::new(Duration::from_secs(30), DurabilityRequirement::Durable)
 }
 
 pub(crate) fn page_id() -> SettingsPageId {

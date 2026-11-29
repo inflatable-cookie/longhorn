@@ -30,7 +30,7 @@ fn missing_current_and_corrupt_sources_remain_distinct() {
     store
         .mutate(
             &domain,
-            crate::support::options(std::time::Duration::from_secs(1)),
+            crate::support::options(std::time::Duration::from_secs(30)),
             |_value| Ok(()),
         )
         .unwrap();
