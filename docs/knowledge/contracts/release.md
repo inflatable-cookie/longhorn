@@ -117,6 +117,11 @@ movement, then proves each lock with
 `cargo metadata --locked --offline --no-deps`. Run it before a task-time
 prototype check if a path package or version changed. Keep it
 out of `[release.gates]`; do not weaken `check:prototypes --locked`.
+Cargo and Clippy read each prototype's minimum Rust version from its
+manifest. The release runs the matrix on the pinned toolchain. A floor
+check compiles the affected prototypes at their declared version. See the
+[Poodle checkpoint](012-distribution-and-compatibility.md#current-poodle-checkpoint)
+for the standalone GPUI floor.
 
 When bumping `LONGHORN_GENERAL_MSRV`, run `effigy release:floor` in the same
 change. The floor unlocks MSRV-gated Clippy lints. The pinned stable channel in

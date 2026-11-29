@@ -15,8 +15,7 @@ policy remain consumer-owned.
 
 - Cargo and npm workspaces live in one repository.
 - Rust crates and TypeScript packages use one coordinated Longhorn version.
-- Rust crates use edition 2024 with MSRV 1.97.1 until an explicit compatibility
-  change.
+- Rust workspace crates use edition 2024 with a library MSRV of 1.97.1.
 - TypeScript packages target Svelte 5 and Tauri 2 where those peers apply.
 - Svelte, Poodle, and Tauri are peer dependencies of adapters, never hidden
   duplicate runtimes.
@@ -176,6 +175,8 @@ Rust tag.
   `gpui-platform-gpui-unofficial` at `1.30.2`, matching the GPUI line
   required by Poodle's node backend. The manifests alias the packages as
   `gpui` and `gpui_platform`.
+- The standalone GPUI composition and windowing prototypes require Rust
+  1.98 for `poodle-gpui-node-backend` 0.5.1. The library MSRV is 1.97.1.
 - 0.4.4 added a Text/Code `wrap` option and IconButton `data-*` forwarding;
   its peers are unchanged (`svelte >=5.56.8 <6`, `marked ^18.0.9`).
   `0.4.3` was never published.
