@@ -117,6 +117,48 @@ describe("SettingsShell", () => {
     await session.stop();
   });
 
+  it("shows a matching page and restores the previous page when search clears", async () => {
+    const transport = new FakeSettingsTransport();
+    transport.registryValue = twoPageRegistry();
+    const session = createSession(transport);
+    const mounted = render(SettingsShellHarness, { props: { session } });
+    await mounted.findByTestId("consumer-page");
+    const original = session.route?.pageId;
+    const search = mounted.getByRole("searchbox", { name: "Search settings" });
+    search.focus();
+    await fireEvent.input(search, { target: { value: "Advanced" } });
+    await waitFor(() => expect(session.route?.pageId).toBe("app:advanced"));
+    expect(document.activeElement).toBe(search);
+    await fireEvent.input(search, { target: { value: "no matching page" } });
+    expect(session.route?.pageId).toBe("app:advanced");
+    await fireEvent.input(search, { target: { value: "" } });
+    await waitFor(() => expect(session.route?.pageId).toBe(original));
+    mounted.unmount();
+    await session.stop();
+  });
+
+  it("cancels an unfinished search navigation when search clears", async () => {
+    const transport = new FakeSettingsTransport();
+    transport.registryValue = twoPageRegistry();
+    const session = createSession(transport);
+    const mounted = render(SettingsShellHarness, { props: { session } });
+    await mounted.findByTestId("consumer-page");
+    const original = session.route?.pageId;
+    const gate = deferred();
+    transport.loadGate = gate.promise;
+    const search = mounted.getByRole("searchbox", { name: "Search settings" });
+    await fireEvent.input(search, { target: { value: "Advanced" } });
+    await waitFor(() =>
+      expect(transport.trace.filter((entry) => entry.includes("settings_load"))).toHaveLength(2),
+    );
+    await fireEvent.input(search, { target: { value: "" } });
+    gate.resolve();
+    await tick();
+    await waitFor(() => expect(session.route?.pageId).toBe(original));
+    mounted.unmount();
+    await session.stop();
+  });
+
   it("resolves search anchors and focuses the structural target", async () => {
     const transport = new FakeSettingsTransport();
     const session = createSession(transport);

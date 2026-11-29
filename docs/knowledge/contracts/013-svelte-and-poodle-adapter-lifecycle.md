@@ -111,6 +111,9 @@ to start native dragging. Failure goes through an injected reporter.
 - Guidance composes these pieces; Longhorn does not ship one mandatory app
   frame.
 
+Sessions that expose `observe()` notify synchronously after each exposed state
+change. The returned function removes the observer.
+
 ## Compatibility
 
 - Svelte, Poodle, and Tauri compatibility ranges are declared peers.

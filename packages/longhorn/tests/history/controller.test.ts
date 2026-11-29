@@ -66,6 +66,25 @@ class MutablePort implements HistoryPort {
 }
 
 describe("history controller lifecycle", () => {
+  test("restarts its subscription after a snapshot failure", async () => {
+    const port = new MutablePort();
+    const load = port.snapshot.bind(port);
+    let first = true;
+    port.snapshot = async () => {
+      if (first) {
+        first = false;
+        throw new Error("load");
+      }
+      return load();
+    };
+    const controller = new HistoryController({ port });
+    await controller.start();
+    expect(controller.status.kind).toBe("failed");
+    await controller.restart();
+    expect(controller.status.kind).toBe("ready");
+    await controller.stop();
+  });
+
   test("attaches the listener before the initial snapshot", async () => {
     const port = new MutablePort();
     const controller = new HistoryController({ port, pageSize: 2 });

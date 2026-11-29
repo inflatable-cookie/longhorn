@@ -89,7 +89,12 @@ invalidation hints. Query-only domains do not require an event transport.
 
 The commands, history, history-tree, licence, update, notifications and
 operation controllers reset to idle when stopped. `stop()` attempts every
-owned unlisten and rejects with the first failure in registration order.
+owned unlisten and rejects with the first failure in registration order. Their
+`restart()` explicitly replaces the lifetime and resynchronizes; it suppresses
+only a disposal error identical to the failure already reported. Registration,
+event handling or validation, and snapshot loading or validation failures leave
+the checked subscription failed until recovery. Unlisten failures are reported
+as `unlisten` and a distinct teardown failure rejects restart.
 Licence and update `refresh()` only read during a started lifetime. An older
 refresh cannot replace a newer refresh or a settled command's state. Their
 commands also need a started lifetime: outside one they send nothing, write no
@@ -104,7 +109,7 @@ without throwing into the port. The prepare still settles, and the update
 controller keeps the failure visible in the same way.
 The checked history, history-tree, licence and update listeners report it to
 the optional `onFailure` callback with phase `event`. Their controllers keep
-the failure visible until stopped and started again. Other subscriptions in
+the failure visible until explicitly restarted or stopped. Other subscriptions in
 the same controller remain active.
 A job's listeners check its request and job identifiers before they decode the
 payload. An event whose identifier reads as another request or job is dropped

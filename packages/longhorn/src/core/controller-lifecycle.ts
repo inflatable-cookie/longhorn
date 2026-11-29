@@ -104,6 +104,26 @@ export class ControllerLifecycle {
     }
   }
 
+  /** Replaces a lifetime unless another lifecycle action supersedes its teardown. */
+  async restart(
+    status: { readonly kind: string; readonly error?: unknown },
+    stop: () => Promise<void>,
+    start: () => Promise<void>,
+  ): Promise<void> {
+    const stopping = stop();
+    const revision = this.#revision;
+    try {
+      await stopping;
+    } catch (error) {
+      if (status.kind !== "failed" || !Object.is(error, status.error)) {
+        throw error;
+      }
+    }
+    if (this.#revision === revision) {
+      await start();
+    }
+  }
+
   /** Resets the controller, then releases every owned listener before reporting a failure. */
   async stop(reset: () => void): Promise<void> {
     const listeners = this.#unlisten ?? [];

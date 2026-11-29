@@ -83,6 +83,16 @@ function harness(options?: {
 }
 
 describe("CommandController", () => {
+  test("restarts its subscription after a snapshot failure", async () => {
+    const { controller, catalogue } = harness();
+    catalogue.loads.push(Promise.reject(new Error("load")));
+    await controller.start();
+    expect(controller.status.kind).toBe("failed");
+    await controller.restart();
+    expect(controller.status.kind).toBe("ready");
+    await controller.stop();
+  });
+
   test("keeps a valid load ready when the consumer search fails", async () => {
     let broken = true;
     const failure = new Error("search service unavailable");

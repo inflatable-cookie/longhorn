@@ -1,5 +1,5 @@
 import { fireEvent, render, waitFor } from "@testing-library/svelte";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import Harness from "./Harness.svelte";
 import { ForkHistorySession } from "../../src/history-tree/svelte.ts";
 import type { ForkHistoryPort } from "../../../longhorn/src/history-tree/ports.ts";
@@ -38,9 +38,17 @@ it("mounts public Poodle composition, loads branches explicitly, and tears down"
   expect(session.branches).toBeUndefined();
   expect(Reflect.set(session, "canUndo", false)).toBe(false);
   expect(Object.isFrozen(session.path?.entries)).toBe(true);
+  const observer = vi.fn();
+  const unobserve = session.observe(observer);
+  const stopping = session.stop();
+  expect(session.status.kind).toBe("idle");
+  expect(observer).toHaveBeenCalled();
+  await stopping;
+  unobserve();
+  await session.start();
   await fireEvent.click(mounted.getByRole("button", { name: "Branches" }));
   await waitFor(() => expect(session.branches?.branches).toHaveLength(2));
   await Promise.resolve(mounted.unmount());
   await waitFor(() => expect(listeners.size).toBe(0));
-  expect(unlisten).toBe(1);
+  expect(unlisten).toBe(2);
 });

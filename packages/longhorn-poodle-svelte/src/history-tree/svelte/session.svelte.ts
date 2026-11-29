@@ -61,6 +61,10 @@ export class ForkHistorySession {
   refresh() {
     return this.#controller.refresh();
   }
+  observe(observer: () => void): () => void {
+    return this.#controller.observe(observer);
+  }
+
   async dispose() {
     await this.#projection.dispose();
   }

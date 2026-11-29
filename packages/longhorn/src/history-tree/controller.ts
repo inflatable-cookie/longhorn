@@ -101,6 +101,15 @@ export class ForkHistoryController {
     });
   }
 
+  /** Replaces the current subscription, including after a reported failure. */
+  restart(): Promise<void> {
+    return this.#lifecycle.restart(
+      this.status,
+      () => this.stop(),
+      () => this.start(),
+    );
+  }
+
   stop(): Promise<void> {
     return this.#lifecycle.stop(() => {
       this.#load += 1;
