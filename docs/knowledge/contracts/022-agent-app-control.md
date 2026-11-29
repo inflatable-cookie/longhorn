@@ -40,11 +40,11 @@ agent can use while the app runs unfocused in the background.
   session id. Each tool call is a self-contained request.
 - Semantics follow MCP revision 2026-07-28. The implementation library may
   negotiate earlier revisions with older clients; stateless behavior does
-  not change per revision.
+  not change per revision. Malformed JSON-RPC POST bodies receive HTTP 400.
 - Event push uses the `subscriptions/listen` request-scoped SSE stream.
   Console output, page errors, navigation, and pending selection requests are
   MCP resources (`longhorn://agent-control/{console,error,navigation,selection}`);
-  subscribers opt in by URI and receive `notifications/resources/updated`. rmcp 3.1.3's
+  subscribers opt in by URI and receive `notifications/resources/updated`. The rmcp
   listen sink rejects custom notifications and logging, so those events
   do not ride as first-class MCP notification methods. Request-scoped
   notifications (progress) stay on their own request stream. The page-event

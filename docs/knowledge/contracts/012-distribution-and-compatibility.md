@@ -162,20 +162,20 @@ A release candidate requires:
 
 ## Current Poodle Checkpoint
 
-**Longhorn pins Poodle npm packages and the coordinated native Rust tag to
-0.5.0.** There is no packed preview artifact any more. Longhorn resolves Poodle the way any
-consumer does.
+Longhorn resolves Poodle from the public npm registry and the published
+Rust tag.
 
 - npm: `@inflatable-cookie/poodle-core@0.5.0` and
   `@inflatable-cookie/poodle-svelte@0.5.0`, from the public registry. Longhorn's dev and proof installs pin one
   release, while the checkout declares the `>=0.5.0 <0.6` peer range
   (floor raised 2026-11-28, Workspace And Versions above).
-- Rust: git tag `v0.5.0` at `78a5059d5e4a6a5abe02523d20aba194c9a355a1`. One
-  tag for `poodle-specs` and for every direct prototype Poodle crate --
-  two sources for one crate are two incompatible types.
-- GPUI resolves as `gpui-unofficial =1.22.0` on both sides of the prototype
-  graph, the consumer's direct dependency and Poodle's transitive backend
-  dependency. The manifest aliases it as `gpui` for source compatibility.
+- Rust: git tag `v0.5.1` at `d0b3185a659ddf36db9b12bb5e845bc46562a30d`.
+  `poodle-specs` and every direct prototype Poodle crate share this tag
+  so their types resolve from one source.
+- Both GPUI prototypes pin `gpui-unofficial` and
+  `gpui-platform-gpui-unofficial` at `1.30.2`, matching the GPUI line
+  required by Poodle's node backend. The manifests alias the packages as
+  `gpui` and `gpui_platform`.
 - 0.4.4 added a Text/Code `wrap` option and IconButton `data-*` forwarding;
   its peers are unchanged (`svelte >=5.56.8 <6`, `marked ^18.0.9`).
   `0.4.3` was never published.

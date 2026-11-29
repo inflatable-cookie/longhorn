@@ -132,7 +132,7 @@ impl<R: Runtime> ChildViewRuntime for TauriChildViewRuntime<R> {
 
         #[cfg(target_os = "macos")]
         let builder = if let Some(identifier) = request.spec.data_store_identifier() {
-            builder.data_store_identifier(identifier)
+            builder.profile_identifier(identifier)
         } else {
             builder
         };

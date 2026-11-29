@@ -359,13 +359,15 @@ fn parse_record(path: &Path) -> Option<DiscoveryFile> {
 ///
 /// `std` has no safe liveness API and the workspace forbids `unsafe`, so
 /// this is `sysinfo` scoped to one pid; anything else would hand-roll
-/// platform process tables.
+/// platform process tables. Returns false on platforms without a process table.
 #[must_use]
 pub fn process_alive(pid: u32) -> bool {
     use sysinfo::{Pid, ProcessesToUpdate, System};
 
     let pid = Pid::from_u32(pid);
-    let mut system = System::new();
+    let Ok(mut system) = System::new() else {
+        return false;
+    };
     system.refresh_processes(ProcessesToUpdate::Some(&[pid]), true);
     system.process(pid).is_some()
 }

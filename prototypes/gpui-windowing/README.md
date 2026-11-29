@@ -1,8 +1,9 @@
 # GPUI Windowing Prototype
 
 Binds `longhorn-gpui-windowing`'s `GpuiWindowBackend` seam to
-`gpui-unofficial` 1.22.0 (the manifest keeps `gpui` as its dependency key).
-Its Poodle Rust dependencies use tag `v0.5.0`. Card 163 evidence.
+the GPUI and Poodle Rust releases listed in the
+[Poodle checkpoint](../../docs/knowledge/contracts/012-distribution-and-compatibility.md#current-poodle-checkpoint).
+The manifest uses `gpui` as the dependency key.
 
 ## Why it is outside the workspace
 

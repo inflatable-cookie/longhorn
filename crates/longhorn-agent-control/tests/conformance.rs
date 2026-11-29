@@ -435,6 +435,22 @@ async fn exchange(app: Router, request: Request<Body>) -> McpResponse {
 }
 
 #[tokio::test]
+async fn malformed_request_body_is_a_bad_request() {
+    let (app, token, _stub) = app();
+    let (parts, _) = McpRequest::authed(&token).tools_list().into_parts();
+    let request = Request::from_parts(parts, Body::from("{"));
+
+    let response = exchange(app, request).await;
+
+    assert_eq!(
+        response.status,
+        StatusCode::BAD_REQUEST,
+        "{}",
+        response.body
+    );
+}
+
+#[tokio::test]
 async fn tool_names_match_the_contract_vocabulary() {
     let (app, token, _stub) = app();
 
