@@ -54,7 +54,7 @@ must keep the same compile-time gate.
 ```toml
 # src-tauri/Cargo.toml
 [dependencies]
-longhorn-tauri-agent-control = "0.1.0"
+longhorn-tauri-agent-control = { git = "ssh://git@github.com/inflatable-cookie/longhorn.git", tag = "v0.6.0" }
 
 [features]
 agent-control = ["longhorn-tauri-agent-control/agent-control"]

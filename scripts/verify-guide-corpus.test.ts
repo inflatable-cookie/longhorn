@@ -1,7 +1,11 @@
 import { expect, test } from "bun:test";
 import { readdir, readFile } from "node:fs/promises";
 import { requireRecord } from "./proof-json.ts";
-import { verifyGettingStarted, verifySnippetBoundaries } from "./verify-guide-corpus.ts";
+import {
+  verifyCargoGitTags,
+  verifyGettingStarted,
+  verifySnippetBoundaries,
+} from "./verify-guide-corpus.ts";
 
 const publicPackages = new Set([
   "@inflatable-cookie/longhorn",
@@ -43,6 +47,28 @@ test("private packages and export subpaths are rejected even after a valid packa
 
 test("guides use the Rust Git tag rather than Cargo registry installation", () => {
   expect(() => verifyShell("cargo add longhorn-config")).toThrow("non-public snippet");
+});
+
+test("Cargo examples outside getting-started reject stale Longhorn crate pins", () => {
+  const compositionGuide = [
+    "```toml",
+    "[dependencies]",
+    'longhorn-tauri-agent-control = "0.1.0"',
+    "```",
+  ].join("\n");
+  expect(() =>
+    verifyCargoGitTags("agent-control-composition.md", compositionGuide, "0.6.0"),
+  ).toThrow();
+  expect(() =>
+    verifyCargoGitTags(
+      "agent-control-composition.md",
+      compositionGuide.replace(
+        'longhorn-tauri-agent-control = "0.1.0"',
+        'longhorn-tauri-agent-control = { git = "ssh://git@github.com/inflatable-cookie/longhorn.git", tag = "v0.6.0" }',
+      ),
+      "0.6.0",
+    ),
+  ).not.toThrow();
 });
 
 const guide = [

@@ -4,15 +4,10 @@ import { access, readdir, readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 
 const repoRoot = resolve(import.meta.dir, "..");
-const guidePaths = [
-  "docs/guides/README.md",
-  "docs/guides/getting-started.md",
-  "docs/guides/package-selection.md",
-  "docs/guides/storage-configuration-backup.md",
-  "docs/guides/system-composition.md",
-  "docs/guides/migration-and-rollback.md",
-  "docs/guides/compatibility-and-upgrades.md",
-];
+const guidePaths = (await readdir(join(repoRoot, "docs/guides"), { withFileTypes: true }))
+  .filter((entry) => entry.isFile() && entry.name.endsWith(".md"))
+  .map((entry) => `docs/guides/${entry.name}`)
+  .sort();
 const checkedPaths = [
   ...guidePaths,
   "docs/reference/README.md",
@@ -29,6 +24,20 @@ async function main(): Promise<void> {
     documents.set(path, await readFile(join(repoRoot, path), "utf8"));
   }
   await verifyLocalLinks(documents);
+
+  const workspaceManifest = requireRecord(
+    Bun.TOML.parse(await readFile(join(repoRoot, "Cargo.toml"), "utf8")),
+    "workspace Cargo manifest",
+  );
+  const workspace = requireRecord(workspaceManifest.workspace, "workspace");
+  const workspacePackage = requireRecord(workspace.package, "workspace.package");
+  const version = requireValue(workspacePackage.version, "workspace.package.version");
+  if (typeof version !== "string") {
+    throw new Error("workspace.package.version must be a string");
+  }
+  for (const path of guidePaths) {
+    verifyCargoGitTags(path, requireValue(documents.get(path), `document ${path}`), version);
+  }
 
   const guides = guidePaths
     .map((path) => requireValue(documents.get(path), "documents.get(path)"))
@@ -199,22 +208,13 @@ export function verifyGettingStarted(content: string): void {
   ) {
     throw new Error("getting-started renderer installs must share one exact Longhorn version");
   }
+  verifyCargoGitTags("getting-started guide", content, version);
   for (const block of codeBlocks(content, "toml")) {
     const manifest = requireRecord(Bun.TOML.parse(block), "getting-started Cargo example");
-    for (const [name, spec] of Object.entries(
-      requireRecord(manifest.dependencies, "dependencies"),
-    )) {
-      if (!name.startsWith("longhorn-")) {
-        continue;
+    for (const name of Object.keys(requireRecord(manifest.dependencies, "dependencies"))) {
+      if (name.startsWith("longhorn-")) {
+        dependencies.add(name);
       }
-      const source = requireRecord(spec, `${name} Git dependency`);
-      if (
-        source.git !== "ssh://git@github.com/inflatable-cookie/longhorn.git" ||
-        source.tag !== `v${version}`
-      ) {
-        throw new Error(`${name} must use the Longhorn Git tag v${version}`);
-      }
-      dependencies.add(name);
     }
   }
   if (dependencies.size === 0) {
@@ -232,6 +232,30 @@ export function verifyGettingStarted(content: string): void {
     const crate = requireValue(match[1], "Tauri command owner").replaceAll("_", "-");
     if (!dependencies.has(crate)) {
       throw new Error(`getting-started Tauri handler requires missing dependency ${crate}`);
+    }
+  }
+}
+
+export function verifyCargoGitTags(path: string, content: string, version: string): void {
+  for (const block of codeBlocks(content, "toml")) {
+    const manifest = requireRecord(Bun.TOML.parse(block), `${path} Cargo example`);
+    const dependencies = manifest.dependencies;
+    if (dependencies === undefined) {
+      continue;
+    }
+    for (const [name, spec] of Object.entries(
+      requireRecord(dependencies, `${path} dependencies`),
+    )) {
+      if (!name.startsWith("longhorn-")) {
+        continue;
+      }
+      const source = requireRecord(spec, `${name} Git dependency`);
+      if (
+        source.git !== "ssh://git@github.com/inflatable-cookie/longhorn.git" ||
+        source.tag !== `v${version}`
+      ) {
+        throw new Error(`${path}: ${name} must use the Longhorn Git tag v${version}`);
+      }
     }
   }
 }
