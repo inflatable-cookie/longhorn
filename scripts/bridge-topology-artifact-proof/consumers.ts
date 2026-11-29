@@ -77,7 +77,7 @@ async function verifyConsumer(context: ProofContext, shape: ShapeName) {
     artifactResolution.push(await assertArtifactInstall(stage, name));
   }
   const tauriApi = await installedPackage(stage, "@tauri-apps/api");
-  if (tauriApi.manifest.version !== "2.10.1") {
+  if (tauriApi.manifest.version !== "2.13.0") {
     throw new Error(`${shape} installed unexpected Tauri API version`);
   }
 

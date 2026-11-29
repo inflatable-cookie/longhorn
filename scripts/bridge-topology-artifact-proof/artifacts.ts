@@ -196,7 +196,7 @@ async function inspectNpmArtifact(name: string, path: string, artifactRoot: stri
   assertExactSet(`${name} dependencies`, Object.keys(packedManifest.dependencies ?? {}), []);
   if (
     name === "@inflatable-cookie/longhorn-tauri" &&
-    packedManifest.peerDependencies?.["@tauri-apps/api"] !== "^2.10.1"
+    packedManifest.peerDependencies?.["@tauri-apps/api"] !== "^2.13.0"
   ) {
     throw new Error("@inflatable-cookie/longhorn-tauri has an unexpected Tauri API peer");
   }

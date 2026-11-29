@@ -581,8 +581,8 @@ async function verifyRenderers(artifacts: Map<string, string>) {
       .map((name) => `@inflatable-cookie/${name}`)
       .sort();
     assertExactSet(`${shape} Poodle graph`, installedPoodle, [...poodlePackages]);
-    await assertOnePackage(stage, "svelte", "5.56.8");
-    await assertOnePackage(stage, "@tauri-apps/api", "2.10.1");
+    await assertOnePackage(stage, "svelte", "5.59.2");
+    await assertOnePackage(stage, "@tauri-apps/api", "2.13.0");
     await assertSingleRuntime(stage, "svelte");
     await assertSingleRuntime(stage, "@tauri-apps/api");
     for (const name of [...installedLonghorn, ...installedPoodle]) {
@@ -642,8 +642,8 @@ async function verifyRenderers(artifacts: Map<string, string>) {
       hierarchy: policy.hierarchy,
       typescriptPackages: installedLonghorn,
       poodlePackages: installedPoodle,
-      svelte: "5.56.8",
-      tauriApi: "2.10.1",
+      svelte: "5.59.2",
+      tauriApi: "2.13.0",
       mountedLifecycleTests: 1,
       visibleFailure: true,
       cleanArtifactInstall: true,

@@ -1,7 +1,7 @@
 # Compatibility And Upgrades
 
 Status: checked private adoption guidance
-Updated: 2026-10-19
+Updated: 2026-11-29
 Governing contracts: [010](../knowledge/contracts/010-rust-typescript-ipc-and-events.md)
 and [012](../knowledge/contracts/012-distribution-and-compatibility.md)
 
@@ -30,7 +30,7 @@ resolution, and unpacked source aliases are not compatibility evidence.
 | Frozen consumer receipt | Card 127 private `0.1.0` candidate: 36 Rust crates across seven consumer graphs; historical evidence only |
 | Rust | edition 2024; MSRV 1.97.1 with exact compatible lock |
 | TypeScript/Svelte | Svelte 5; exact peer ranges are package-specific in the generated API surface |
-| Tauri renderer API | `@inflatable-cookie/longhorn-tauri` peer `^2.10.1`; greenfield proof resolves 2.10.1 |
+| Tauri renderer API | `@inflatable-cookie/longhorn-tauri` peer `^2.13.0` in this checkout (0.6.0 on npm declares `^2.10.1`); greenfield proof resolves 2.13.0 |
 | Tauri Rust | historical private migration artifacts prove the exact locked Tauri 2.11.5 graph on Rust 1.95 |
 | Poodle | dev and proof installs pin `0.5.0`; consult the published adapter manifest for its peer range |
 | protocol | exact v1 negotiation; checked generated TypeScript and cross-language fixtures |
@@ -41,7 +41,7 @@ declare `>=5.38.6 <=5.56.8`, which meets Poodle only at `5.56.8`; the new
 range drops Svelte below `5.56.8`. From `0.3.0` the adapter also declares optional peers on `poodle-core` and
 `poodle-svelte`. For example, npm's Longhorn 0.6.0 adapter declares
 `>=0.4.4 <0.5` for each. The [generated API surface](../reference/api-surface.md)
-shows the ranges in this checkout. The isolated artifact proofs resolve one runtime at `5.56.8`, and the
+shows the ranges in this checkout. The isolated artifact proofs resolve one runtime at `5.59.2`, and the
 packed adapter is typechecked at both the newest and the lowest release each
 peer range admits.
 

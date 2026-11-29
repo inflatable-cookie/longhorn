@@ -378,7 +378,7 @@ async function verifyTypescriptConsumer(
       await assertArtifactInstall(stage, pkg.name, POODLE_RELEASE.version);
     }
     const svelte = await installedPackage(stage, "svelte");
-    if (svelte.manifest.version !== "5.56.8") {
+    if (svelte.manifest.version !== "5.59.2") {
       throw new Error("Loophole installed unexpected Svelte version");
     }
     await assertSingleSvelteRuntime(stage);

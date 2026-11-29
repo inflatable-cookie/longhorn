@@ -25,7 +25,7 @@ import { installProofStage } from "./proof-install.ts";
 //   outside the stage.
 //
 // The adapter's Svelte peer is a range, so one install cannot cover it: the
-// workspace dev pin and every example pin Svelte `5.56.8`, while a stage that
+// workspace dev pin and every example pin one release, while a stage that
 // asks npm for the range verbatim resolves the newest release the range admits.
 // This proof therefore stages the adapter twice -- once with the declared
 // range, once at the range's floor -- and typechecks both against registry
@@ -106,6 +106,10 @@ for (const name of [CORE, SVELTE]) {
     );
   }
 }
+
+/** Dependencies of the Svelte floor that the root lock's newer Svelte no longer
+ * has, so the floor stage resolves them from npm. */
+const floorOnlyDependencies = ["@types/trusted-types"];
 
 /** The two ends this proof typechecks. The range entry is installed verbatim,
  * so npm picks the newest release each declaration admits; the floor entry
@@ -240,7 +244,10 @@ async function typecheckStage(pass: {
       },
     };
     await writeFile(join(stage, "package.json"), `${JSON.stringify(manifest, null, 2)}\n`);
-    await installProofStage(stage, label === "newest-admitted" ? [CORE, SVELTE, "svelte"] : []);
+    await installProofStage(
+      stage,
+      label === "newest-admitted" ? [CORE, SVELTE, "svelte"] : floorOnlyDependencies,
+    );
 
     // The installed Longhorn packages must be the packed ones, inside the stage.
     // Without this, an ambiguous tarball pin could silently install something
@@ -374,7 +381,7 @@ async function typecheckStage(pass: {
       throw new Error("packed manifest does not export ./package.json");
     }
     const imports = [
-      ...exports.map((key) => `import "${ADAPTER}${key === "." ? "" : key}";`),
+      ...exports.map((key) => `import "${ADAPTER}${key.slice(1)}";`),
       `import "${CORE}";`,
       `import "${SVELTE}";`,
       `import "svelte";`,
@@ -390,6 +397,8 @@ async function typecheckStage(pass: {
             module: "ESNext",
             moduleResolution: "Bundler",
             noEmit: true,
+            // An export that resolves to nothing must fail, not be skipped.
+            noUncheckedSideEffectImports: true,
             resolveJsonModule: true,
             skipLibCheck: true,
             strict: true,

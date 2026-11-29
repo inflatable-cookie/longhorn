@@ -77,7 +77,7 @@ because the helper is not imported with it.
 From the app root:
 
 ```sh
-bun add --exact @inflatable-cookie/longhorn@0.6.0 @inflatable-cookie/longhorn-tauri@0.6.0 @tauri-apps/api@2.10.1 svelte@5.56.8
+bun add --exact @inflatable-cookie/longhorn@0.6.0 @inflatable-cookie/longhorn-tauri@0.6.0 @tauri-apps/api@2.13.0 svelte@5.59.2
 ```
 
 Commit the lockfile. The Tauri and Svelte/Poodle adapters for this release
