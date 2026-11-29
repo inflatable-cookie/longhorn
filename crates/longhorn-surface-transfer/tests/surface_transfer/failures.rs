@@ -373,7 +373,7 @@ fn cleanup_failure_preserves_the_config_store_failure() {
     assert!(abort.reconciliation_required());
     assert!(abort.session_consumed());
     assert!(
-        abort.message().contains("mutation refused: Recovery"),
+        abort.message().contains("source needs recovery"),
         "{}",
         abort.message()
     );
