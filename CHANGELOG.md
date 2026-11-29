@@ -24,6 +24,8 @@ crates by git tag and the packages by version.
 
 ### Changed
 
+- **Release authorization.** Tom chose 0.7.0 for the level-up release (T3 planning thread, 2026-11-24): "Let's go for 0.7.0 then. Let's make sure it's really tight, all level-up rounds are complete and it's a really solid release". The gate evidence is the round 7 re-rate (#221, level-up v55, at `a70ddae8`), which put every part at 8 or above, and the planner's full `effigy qa` on `main` at `f630265e`, which passed 32 of 32 steps with `proof:artifacts` at 14 of 14. The planner tags after this entry's PR merges and the dry run passes.
+
 - **Breaking, Rust, `longhorn-agent-control`:** `SelectionRegistry` rejections take a reason, and `SelectionOutcome::Rejected` carries it; match `Rejected { reason }`. The MCP `reject_selection` payload is unchanged.
 - **Breaking, Rust, `longhorn-agent-control`:** `ControlHandler` gains `read_page_events`, and `ToolError` gains `HostFailure`. Move page-event reads out of `evaluate`, reset the cursor when the document epoch changes, and handle `HostFailure` in exhaustive matches.
 - **Breaking, Rust, `longhorn-agent-control`:** `BeginSelectionArgs` is defined here, not in `longhorn-tauri-agent-control`. Import it from this crate and depend on `longhorn-agent-control` directly.
