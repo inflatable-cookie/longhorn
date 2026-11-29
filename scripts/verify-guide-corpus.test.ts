@@ -1,7 +1,15 @@
 import { expect, test } from "bun:test";
-import { readdir, readFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { requireRecord } from "./proof-json.ts";
-import { verifyGettingStarted, verifySnippetBoundaries } from "./verify-guide-corpus.ts";
+import {
+  verifyCargoGitTags,
+  verifyGuideDirectoryCargoPins,
+  verifyGettingStarted,
+  latestPublishedVersion,
+  verifySnippetBoundaries,
+} from "./verify-guide-corpus.ts";
 
 const publicPackages = new Set([
   "@inflatable-cookie/longhorn",
@@ -17,6 +25,15 @@ function verifyShell(command: string): void {
     content: `\`\`\`sh\n${command}\n\`\`\``,
     publicPackages,
   });
+}
+
+function cargoBlock(section: string, tag: string): string {
+  return [
+    "```toml",
+    `[${section}]`,
+    `longhorn-tauri-agent-control = { git = "ssh://git@github.com/inflatable-cookie/longhorn.git", tag = "${tag}" }`,
+    "```",
+  ].join("\n");
 }
 
 test("registry installs can mix published Longhorn, Poodle and third-party packages", () => {
@@ -43,6 +60,48 @@ test("private packages and export subpaths are rejected even after a valid packa
 
 test("guides use the Rust Git tag rather than Cargo registry installation", () => {
   expect(() => verifyShell("cargo add longhorn-config")).toThrow("non-public snippet");
+});
+
+test("the corpus gate discovers every guide and keeps the published pin during a candidate", async () => {
+  const changelog = [
+    "## [0.7.0] - Unreleased",
+    "Candidate release; no publication evidence yet.",
+    "## [0.6.0] - 2026-11-23",
+    "- **Publication evidence.** The v0.6.0 release was approved and published.",
+  ].join("\n");
+  const publishedVersion = latestPublishedVersion(changelog);
+  const candidateVersion = "0.7.0";
+  expect(publishedVersion).toBe("0.6.0");
+  expect(candidateVersion).not.toBe(publishedVersion);
+
+  const guidesDirectory = await mkdtemp(join(tmpdir(), "guide-corpus-"));
+  try {
+    const guidePath = join(guidesDirectory, "agent-control-composition.md");
+    await writeFile(guidePath, cargoBlock("dependencies", `v${candidateVersion}`));
+    await expect(verifyGuideDirectoryCargoPins(guidesDirectory, changelog)).rejects.toThrow(
+      `agent-control-composition.md: longhorn-tauri-agent-control must use the Longhorn Git tag v${publishedVersion}`,
+    );
+
+    await writeFile(guidePath, cargoBlock("dependencies", `v${publishedVersion}`));
+    await expect(verifyGuideDirectoryCargoPins(guidesDirectory, changelog)).resolves.toEqual([
+      "agent-control-composition.md",
+    ]);
+  } finally {
+    await rm(guidesDirectory, { recursive: true, force: true });
+  }
+});
+
+test("Cargo pins in every dependency table reject stale Longhorn tags", () => {
+  for (const section of [
+    "dev-dependencies",
+    "build-dependencies",
+    "target.'cfg(unix)'.dependencies",
+  ]) {
+    const example = cargoBlock(section, "v0.5.0");
+    expect(() => verifyCargoGitTags("agent-control-composition.md", example, "0.6.0")).toThrow(
+      "must use the Longhorn Git tag v0.6.0",
+    );
+  }
 });
 
 const guide = [
@@ -126,11 +185,7 @@ test("the installation recipe uses the latest verified publication receipt", asy
     readRepoText("docs/guides/getting-started.md"),
   ]);
   // Release preparation adds a version heading before the packages ship.
-  const publishedRelease = changelog
-    .split(/^## /m)
-    .find((section) => /^- \*\*Publication evidence\.\*\*/m.test(section));
-  const version = /^\[(\d+\.\d+\.\d+)\]/.exec(publishedRelease ?? "")?.[1];
-  expect(version).toBeDefined();
+  const version = latestPublishedVersion(changelog);
   const pins = [
     ...gettingStarted.matchAll(
       /@inflatable-cookie\/longhorn(?:-tauri|-poodle-svelte)?@(\d+\.\d+\.\d+)/g,

@@ -4,26 +4,20 @@ import { access, readdir, readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 
 const repoRoot = resolve(import.meta.dir, "..");
-const guidePaths = [
-  "docs/guides/README.md",
-  "docs/guides/getting-started.md",
-  "docs/guides/package-selection.md",
-  "docs/guides/storage-configuration-backup.md",
-  "docs/guides/system-composition.md",
-  "docs/guides/migration-and-rollback.md",
-  "docs/guides/compatibility-and-upgrades.md",
-];
-const checkedPaths = [
-  ...guidePaths,
-  "docs/reference/README.md",
-  "docs/reference/api-surface.md",
-  "docs/README.md",
-  "README.md",
-  "examples/greenfield-compositions/README.md",
-];
 
 async function main(): Promise<void> {
   await run(["bun", "scripts/generate-api-reference.ts"], repoRoot);
+  const guideDirectory = join(repoRoot, "docs/guides");
+  const changelog = await readFile(join(repoRoot, "CHANGELOG.md"), "utf8");
+  const guidePaths = await verifyGuideDirectoryCargoPins(guideDirectory, changelog);
+  const checkedPaths = [
+    ...guidePaths.map((path) => `docs/guides/${path}`),
+    "docs/reference/README.md",
+    "docs/reference/api-surface.md",
+    "docs/README.md",
+    "README.md",
+    "examples/greenfield-compositions/README.md",
+  ];
   const documents = new Map<string, string>();
   for (const path of checkedPaths) {
     documents.set(path, await readFile(join(repoRoot, path), "utf8"));
@@ -31,7 +25,7 @@ async function main(): Promise<void> {
   await verifyLocalLinks(documents);
 
   const guides = guidePaths
-    .map((path) => requireValue(documents.get(path), "documents.get(path)"))
+    .map((path) => requireValue(documents.get(`docs/guides/${path}`), "guide document"))
     .join("\n");
   requireAll(guides, [
     "canonical application id",
@@ -199,22 +193,13 @@ export function verifyGettingStarted(content: string): void {
   ) {
     throw new Error("getting-started renderer installs must share one exact Longhorn version");
   }
+  verifyCargoGitTags("getting-started guide", content, version);
   for (const block of codeBlocks(content, "toml")) {
     const manifest = requireRecord(Bun.TOML.parse(block), "getting-started Cargo example");
-    for (const [name, spec] of Object.entries(
-      requireRecord(manifest.dependencies, "dependencies"),
-    )) {
-      if (!name.startsWith("longhorn-")) {
-        continue;
+    for (const name of Object.keys(requireRecord(manifest.dependencies, "dependencies"))) {
+      if (name.startsWith("longhorn-")) {
+        dependencies.add(name);
       }
-      const source = requireRecord(spec, `${name} Git dependency`);
-      if (
-        source.git !== "ssh://git@github.com/inflatable-cookie/longhorn.git" ||
-        source.tag !== `v${version}`
-      ) {
-        throw new Error(`${name} must use the Longhorn Git tag v${version}`);
-      }
-      dependencies.add(name);
     }
   }
   if (dependencies.size === 0) {
@@ -232,6 +217,68 @@ export function verifyGettingStarted(content: string): void {
     const crate = requireValue(match[1], "Tauri command owner").replaceAll("_", "-");
     if (!dependencies.has(crate)) {
       throw new Error(`getting-started Tauri handler requires missing dependency ${crate}`);
+    }
+  }
+}
+
+export function verifyCargoGitTags(path: string, content: string, version: string): void {
+  for (const block of codeBlocks(content, "toml")) {
+    const manifest = requireRecord(Bun.TOML.parse(block), `${path} Cargo example`);
+    verifyCargoDependencyTables(path, manifest, version);
+  }
+}
+
+export async function verifyGuideDirectoryCargoPins(
+  guidesDirectory: string,
+  changelog: string,
+): Promise<Array<string>> {
+  const version = latestPublishedVersion(changelog);
+  const guidePaths = (await readdir(guidesDirectory, { withFileTypes: true }))
+    .filter((entry) => entry.isFile() && entry.name.endsWith(".md"))
+    .map((entry) => entry.name)
+    .sort();
+  for (const path of guidePaths) {
+    verifyCargoGitTags(path, await readFile(join(guidesDirectory, path), "utf8"), version);
+  }
+  return guidePaths;
+}
+
+export function latestPublishedVersion(changelog: string): string {
+  const publishedRelease = changelog
+    .split(/^## /m)
+    .find((section) => /^- \*\*Publication evidence\.\*\*/m.test(section));
+  const version = /^\[(\d+\.\d+\.\d+)\]/.exec(publishedRelease ?? "")?.[1];
+  if (version === undefined) {
+    throw new Error("CHANGELOG.md has no release with Publication evidence");
+  }
+  return version;
+}
+
+function verifyCargoDependencyTables(
+  path: string,
+  table: Record<string, unknown>,
+  version: string,
+): void {
+  const dependencySections = new Set(["dependencies", "dev-dependencies", "build-dependencies"]);
+  for (const [name, value] of Object.entries(table)) {
+    if (dependencySections.has(name)) {
+      const dependencies = requireRecord(value, `${path} ${name}`);
+      for (const [dependency, spec] of Object.entries(dependencies)) {
+        if (!dependency.startsWith("longhorn-")) {
+          continue;
+        }
+        const source = requireRecord(spec, `${path} ${dependency} Git dependency`);
+        if (
+          source.git !== "ssh://git@github.com/inflatable-cookie/longhorn.git" ||
+          source.tag !== `v${version}`
+        ) {
+          throw new Error(`${path}: ${dependency} must use the Longhorn Git tag v${version}`);
+        }
+      }
+      continue;
+    }
+    if (value !== null && typeof value === "object" && !Array.isArray(value)) {
+      verifyCargoDependencyTables(path, requireRecord(value, `${path} ${name}`), version);
     }
   }
 }
