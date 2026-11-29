@@ -6,7 +6,7 @@ use longhorn_transfer::{
     TransferLeaseResponse, TransferSessionResponse,
 };
 use longhorn_windowing::HostWindowHandle;
-use tauri::{Emitter, EventTarget, Runtime, State, WebviewWindow};
+use tauri::{Emitter, EventTarget, Runtime, State, Webview};
 
 use crate::{
     ManagedTransferRuntime, PanelTransferAdapter, TransferHandlerAssembly, TransferHandlerError,
@@ -210,7 +210,7 @@ impl TauriTransferState {
 
 async fn run_blocking<R, E, T>(
     commands: &Arc<E>,
-    window: &WebviewWindow<R>,
+    webview: &Webview<R>,
     action: impl FnOnce(&E, &HostWindowHandle) -> Result<T, TransferHandlerError> + Send + 'static,
 ) -> Result<T, TransferHostError>
 where
@@ -218,7 +218,7 @@ where
     E: Send + Sync + 'static + ?Sized,
     T: Send + 'static,
 {
-    let caller = caller_handle(window)?;
+    let caller = caller_handle(webview)?;
     let commands = Arc::clone(commands);
     tauri::async_runtime::spawn_blocking(move || action(commands.as_ref(), &caller))
         .await
@@ -229,18 +229,22 @@ where
 /// Returns one fresh caller transfer-client snapshot.
 #[tauri::command]
 pub async fn longhorn_transfer_snapshot<R: Runtime>(
-    window: WebviewWindow<R>,
+    webview: Webview<R>,
     state: State<'_, TauriTransferState>,
 ) -> Result<TransferClientSnapshot, TransferHostError> {
-    let emit_window = window.clone();
-    run_blocking(&state.commands, &window, move |commands, caller| {
+    let ui = webview.clone();
+    run_blocking(&state.commands, &webview, move |commands, caller| {
         commands.snapshot_and_publish(caller, &|snapshot| {
+            // Match UI webview listeners, including existing WebviewWindow subscribers.
+            let targets_ui = |target: &EventTarget| match target {
+                EventTarget::Webview { label }
+                | EventTarget::WebviewWindow { label }
+                | EventTarget::AnyLabel { label } => label == ui.label(),
+                _ => false,
+            };
             // Emission is advisory once the invoke has issued new authority.
-            if let Err(error) = emit_window.emit_to(
-                EventTarget::webview_window(emit_window.label()),
-                TRANSFER_CLIENT_CHANGED_EVENT,
-                snapshot,
-            ) {
+            if let Err(error) = ui.emit_filter(TRANSFER_CLIENT_CHANGED_EVENT, snapshot, targets_ui)
+            {
                 longhorn_core::report_best_effort_failure("transfer.client-changed-emit", error);
             }
         })
@@ -251,11 +255,11 @@ pub async fn longhorn_transfer_snapshot<R: Runtime>(
 /// Admits one current panel transfer session.
 #[tauri::command]
 pub async fn longhorn_transfer_start_panel<R: Runtime>(
-    window: WebviewWindow<R>,
+    webview: Webview<R>,
     state: State<'_, TauriTransferState>,
     request: PanelSessionStartRequest,
 ) -> Result<TransferSessionResponse, TransferHostError> {
-    run_blocking(&state.commands, &window, move |commands, caller| {
+    run_blocking(&state.commands, &webview, move |commands, caller| {
         commands.start_panel(caller, request)
     })
     .await
@@ -264,11 +268,11 @@ pub async fn longhorn_transfer_start_panel<R: Runtime>(
 /// Publishes one complete caller-window drop-zone lease.
 #[tauri::command]
 pub async fn longhorn_transfer_publish_lease<R: Runtime>(
-    window: WebviewWindow<R>,
+    webview: Webview<R>,
     state: State<'_, TauriTransferState>,
     request: TransferLeaseRequest,
 ) -> Result<TransferLeaseResponse, TransferHostError> {
-    run_blocking(&state.commands, &window, move |commands, caller| {
+    run_blocking(&state.commands, &webview, move |commands, caller| {
         commands.publish_lease(caller, request)
     })
     .await
@@ -277,11 +281,11 @@ pub async fn longhorn_transfer_publish_lease<R: Runtime>(
 /// Commits one terminal panel transfer.
 #[tauri::command]
 pub async fn longhorn_transfer_commit_panel<R: Runtime>(
-    window: WebviewWindow<R>,
+    webview: Webview<R>,
     state: State<'_, TauriTransferState>,
     request: PanelTransferCommand,
 ) -> Result<PanelTransferResponse, TransferHostError> {
-    run_blocking(&state.commands, &window, move |commands, caller| {
+    run_blocking(&state.commands, &webview, move |commands, caller| {
         commands.commit_panel(caller, request)
     })
     .await
@@ -290,19 +294,23 @@ pub async fn longhorn_transfer_commit_panel<R: Runtime>(
 /// Cancels one bounded transfer session.
 #[tauri::command]
 pub async fn longhorn_transfer_cancel<R: Runtime>(
-    window: WebviewWindow<R>,
+    webview: Webview<R>,
     state: State<'_, TauriTransferState>,
     request: TransferCancelRequest,
 ) -> Result<TransferCancelResponse, TransferHostError> {
-    run_blocking(&state.commands, &window, move |commands, caller| {
+    run_blocking(&state.commands, &webview, move |commands, caller| {
         commands.cancel(caller, request)
     })
     .await
 }
 
-fn caller_handle<R: Runtime>(
-    window: &WebviewWindow<R>,
-) -> Result<HostWindowHandle, TransferHostError> {
-    HostWindowHandle::new(window.label())
+fn caller_handle<R: Runtime>(webview: &Webview<R>) -> Result<HostWindowHandle, TransferHostError> {
+    let label = webview.label();
+    if webview.window().label() != label {
+        return Err(TransferHostError::invalid_caller(format!(
+            "webview {label} is not its window's UI webview"
+        )));
+    }
+    HostWindowHandle::new(label)
         .map_err(|error| TransferHostError::invalid_caller(error.to_string()))
 }

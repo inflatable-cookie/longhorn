@@ -18,7 +18,7 @@ pub enum TransferHostErrorCode {
     InvalidIssuedClientId,
     /// Binding fresh host-issued client authority failed.
     ClientBinding,
-    /// The invoking Tauri window label was not a valid host window handle.
+    /// The caller was not its window's UI webview or its label was invalid.
     InvalidCallerHandle,
 }
 

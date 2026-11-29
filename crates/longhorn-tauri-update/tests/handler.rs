@@ -260,13 +260,16 @@ fn mock_runtime_uses_one_injected_caller_aware_assembly() {
     });
 
     assert_eq!(
-        tauri::async_runtime::block_on(longhorn_update_snapshot(window.clone(), app.state()))
-            .unwrap(),
+        tauri::async_runtime::block_on(longhorn_update_snapshot(
+            window.as_ref().clone(),
+            app.state()
+        ))
+        .unwrap(),
         snapshot()
     );
     assert_eq!(
         tauri::async_runtime::block_on(longhorn_update_check(
-            window.clone(),
+            window.as_ref().clone(),
             app.state(),
             check_command()
         ))
@@ -275,7 +278,7 @@ fn mock_runtime_uses_one_injected_caller_aware_assembly() {
     );
     assert_eq!(
         tauri::async_runtime::block_on(longhorn_update_select_channel(
-            window.clone(),
+            window.as_ref().clone(),
             app.state(),
             UpdateSelectChannelCommand {
                 protocol_version: UpdateProtocolVersion::CURRENT,
@@ -288,7 +291,7 @@ fn mock_runtime_uses_one_injected_caller_aware_assembly() {
     );
     assert_eq!(
         tauri::async_runtime::block_on(longhorn_update_defer(
-            window.clone(),
+            window.as_ref().clone(),
             app.state(),
             UpdateDeferCommand {
                 protocol_version: UpdateProtocolVersion::CURRENT,
@@ -303,7 +306,7 @@ fn mock_runtime_uses_one_injected_caller_aware_assembly() {
     // Preparing transfers and retains; it does not replace.
     assert_eq!(
         tauri::async_runtime::block_on(longhorn_update_prepare(
-            window.clone(),
+            window.as_ref().clone(),
             app.state(),
             prepare_command(),
         ))
@@ -314,7 +317,7 @@ fn mock_runtime_uses_one_injected_caller_aware_assembly() {
     // as it remains, not an adapter error.
     assert_eq!(
         tauri::async_runtime::block_on(longhorn_update_apply(
-            window.clone(),
+            window.as_ref().clone(),
             app.state(),
             UpdateApplyCommand {
                 protocol_version: UpdateProtocolVersion::CURRENT,
@@ -328,7 +331,7 @@ fn mock_runtime_uses_one_injected_caller_aware_assembly() {
     );
     assert_eq!(
         tauri::async_runtime::block_on(longhorn_update_cancel(
-            window,
+            window.as_ref().clone(),
             app.state(),
             UpdateCancelCommand {
                 protocol_version: UpdateProtocolVersion::CURRENT,
@@ -383,7 +386,8 @@ fn ipc_prepare_reports_progress_only_to_the_request_channel() {
             longhorn_tauri_update::longhorn_update_snapshot,
             longhorn_tauri_update::longhorn_update_prepare
         ])
-        .channel_interceptor(move |_, callback, _, body| {
+        .channel_interceptor(move |webview, callback, _, body| {
+            assert_eq!(webview.label(), "settings");
             received.lock().unwrap().push((
                 callback,
                 body.clone().deserialize::<serde_json::Value>().unwrap(),
@@ -396,6 +400,16 @@ fn ipc_prepare_reports_progress_only_to_the_request_channel() {
     let window = WebviewWindowBuilder::new(&app, "settings", WebviewUrl::default())
         .build()
         .unwrap();
+    let ui: &tauri::Webview<tauri::test::MockRuntime> = window.as_ref();
+    let child = ui
+        .window()
+        .add_child(
+            tauri::webview::WebviewBuilder::new("preview-island", WebviewUrl::default()),
+            tauri::LogicalPosition::new(0., 0.),
+            tauri::LogicalSize::new(100., 100.),
+        )
+        .unwrap();
+    assert!(app.get_webview_window("settings").is_none());
     let events = Arc::new(Mutex::new(Vec::new()));
     let received = Arc::clone(&events);
     // Watch the retired route without declaring it as a current event.
@@ -406,9 +420,9 @@ fn ipc_prepare_reports_progress_only_to_the_request_channel() {
             .unwrap()
             .push(serde_json::from_str::<serde_json::Value>(event.payload()).unwrap());
     });
-    let invoke = |command: &str, body| {
+    let invoke = |webview: &tauri::Webview<tauri::test::MockRuntime>, command: &str, body| {
         tauri::test::get_ipc_response(
-            &window,
+            &std::borrow::Cow::Borrowed(webview),
             tauri::webview::InvokeRequest {
                 cmd: command.into(),
                 callback: tauri::ipc::CallbackFn(1),
@@ -419,23 +433,23 @@ fn ipc_prepare_reports_progress_only_to_the_request_channel() {
                 invoke_key: tauri::test::INVOKE_KEY.into(),
             },
         )
-        .unwrap()
-        .deserialize::<serde_json::Value>()
-        .unwrap()
+        .map(|response| response.deserialize::<serde_json::Value>().unwrap())
     };
 
     assert_eq!(
-        invoke("longhorn_update_snapshot", serde_json::json!({})),
+        invoke(ui, "longhorn_update_snapshot", serde_json::json!({})).unwrap(),
         serde_json::json!(snapshot())
     );
     assert_eq!(
         invoke(
+            ui,
             "longhorn_update_prepare",
             serde_json::json!({
                 "command": fixture["prepareCommand"],
                 "onProgress": "__CHANNEL__:42"
             })
-        ),
+        )
+        .unwrap(),
         serde_json::json!(committed())
     );
     assert!(events.lock().unwrap().is_empty());
@@ -446,12 +460,33 @@ fn ipc_prepare_reports_progress_only_to_the_request_channel() {
 
     assert_eq!(
         invoke(
+            ui,
             "longhorn_update_prepare",
             serde_json::json!({ "command": fixture["prepareCommand"] })
-        ),
+        )
+        .unwrap(),
         serde_json::json!(committed())
     );
     assert!(events.lock().unwrap().is_empty());
+    for (command, body) in [
+        ("longhorn_update_snapshot", serde_json::json!({})),
+        (
+            "longhorn_update_prepare",
+            serde_json::json!({
+                "command": fixture["prepareCommand"],
+                "onProgress": "__CHANNEL__:42"
+            }),
+        ),
+    ] {
+        let error: UpdateHostError =
+            serde_json::from_value(invoke(&child, command, body).unwrap_err()).unwrap();
+        assert_eq!(
+            error.code,
+            longhorn_tauri_update::UpdateHostErrorCode::AuthorityUnavailable
+        );
+        assert!(!error.retryable);
+        assert!(error.message.contains("preview-island"));
+    }
     assert_eq!(messages.lock().unwrap().len(), 1);
 }
 

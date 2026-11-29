@@ -5,7 +5,7 @@ use longhorn_operation::{
     OperationMutationCommand, OperationMutationResult, OperationSnapshotQuery,
     OperationSnapshotResponse,
 };
-use tauri::{AppHandle, Emitter, Runtime, State, WebviewWindow};
+use tauri::{AppHandle, Emitter, Runtime, State, Webview};
 
 use crate::{OperationHandlerAssembly, OperationHostError};
 
@@ -27,13 +27,20 @@ impl TauriOperationState {
 
 async fn run_blocking<R: Runtime, T: Send + 'static>(
     state: State<'_, TauriOperationState>,
-    window: &WebviewWindow<R>,
+    webview: &Webview<R>,
     action: impl FnOnce(&OperationHandlerAssembly, &str) -> Result<T, OperationHostError>
     + Send
     + 'static,
 ) -> Result<T, OperationHostError> {
     let assembly = Arc::clone(&state.assembly);
-    let label = window.label().to_owned();
+    let label = webview.label();
+    if webview.window().label() != label {
+        return Err(OperationHostError::authority(
+            format!("webview {label} is not its window's UI webview"),
+            false,
+        ));
+    }
+    let label = label.to_owned();
     tauri::async_runtime::spawn_blocking(move || action(&assembly, &label))
         .await
         .map_err(|_| OperationHostError::authority_state_unavailable())?
@@ -42,11 +49,11 @@ async fn run_blocking<R: Runtime, T: Send + 'static>(
 /// Returns the caller-authorized operation snapshot.
 #[tauri::command]
 pub async fn longhorn_operation_snapshot<R: Runtime>(
-    window: WebviewWindow<R>,
+    webview: Webview<R>,
     state: State<'_, TauriOperationState>,
     query: OperationSnapshotQuery,
 ) -> Result<OperationSnapshotResponse, OperationHostError> {
-    run_blocking(state, &window, move |assembly, label| {
+    run_blocking(state, &webview, move |assembly, label| {
         assembly.snapshot(label, query)
     })
     .await
@@ -55,16 +62,16 @@ pub async fn longhorn_operation_snapshot<R: Runtime>(
 /// Applies one caller-authorized management mutation.
 #[tauri::command]
 pub async fn longhorn_operation_mutate<R: Runtime>(
-    window: WebviewWindow<R>,
+    webview: Webview<R>,
     state: State<'_, TauriOperationState>,
     command: OperationMutationCommand,
 ) -> Result<OperationMutationResult, OperationHostError> {
-    let result = run_blocking(state, &window, move |assembly, label| {
+    let result = run_blocking(state, &webview, move |assembly, label| {
         assembly.mutate(label, command)
     })
     .await?;
     if let Some(event) = operation_mutation_changed_event(&result)
-        && let Err(error) = window.emit(OPERATION_CHANGED_EVENT, event)
+        && let Err(error) = webview.emit(OPERATION_CHANGED_EVENT, event)
     {
         longhorn_core::report_best_effort_failure("operation.changed-emit", error);
     }
@@ -74,16 +81,16 @@ pub async fn longhorn_operation_mutate<R: Runtime>(
 /// Admits one caller-authorized cancellation request.
 #[tauri::command]
 pub async fn longhorn_operation_cancel<R: Runtime>(
-    window: WebviewWindow<R>,
+    webview: Webview<R>,
     state: State<'_, TauriOperationState>,
     command: OperationCancellationCommand,
 ) -> Result<OperationCancellationResult, OperationHostError> {
-    let result = run_blocking(state, &window, move |assembly, label| {
+    let result = run_blocking(state, &webview, move |assembly, label| {
         assembly.cancel(label, command)
     })
     .await?;
     if let Some(event) = operation_cancellation_changed_event(&result)
-        && let Err(error) = window.emit(OPERATION_CHANGED_EVENT, event)
+        && let Err(error) = webview.emit(OPERATION_CHANGED_EVENT, event)
     {
         longhorn_core::report_best_effort_failure("operation.changed-emit", error);
     }

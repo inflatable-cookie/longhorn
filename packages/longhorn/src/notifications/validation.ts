@@ -1,3 +1,4 @@
+import { isOpaqueId } from "../core/identifiers.ts";
 import { checkWireFields, readWireRecord, wireVariantFields } from "../core/record.ts";
 import {
   NOTIFICATION_VARIANT_FIELDS,
@@ -42,7 +43,7 @@ export function assertValidNotificationSnapshotQuery(
 ): asserts value is NotificationSnapshotQuery {
   const object = exact(value, "$", NOTIFICATIONS_FIELDS.NotificationSnapshotQuery);
   protocol(object.protocolVersion, "$.protocolVersion");
-  text(object.requestId, "$.requestId");
+  opaqueId(object.requestId, "$.requestId");
   natural(object.offset, "$.offset");
   natural(object.limit, "$.limit");
 }
@@ -51,7 +52,7 @@ export function assertValidNotificationSnapshotResponse(
   value: unknown,
 ): asserts value is NotificationSnapshotResponse {
   const object = exact(value, "$", NOTIFICATIONS_FIELDS.NotificationSnapshotResponse);
-  text(object.requestId, "$.requestId");
+  opaqueId(object.requestId, "$.requestId");
   assertValidNotificationSnapshot(object.snapshot);
 }
 
@@ -82,13 +83,13 @@ export function assertValidNotificationMutationCommand(
   const object = record(value, "$");
   member(object.kind, NOTIFICATION_MUTATION_KINDS, "$.kind");
   protocol(object.protocolVersion, "$.protocolVersion");
-  text(object.requestId, "$.requestId");
+  opaqueId(object.requestId, "$.requestId");
   authority(object.authority, "$.authority");
   natural(object.expectedLedgerRevision, "$.expectedLedgerRevision");
   switch (object.kind) {
     case "add":
       exactKeys(object, "$", variantKeys("NotificationMutationCommand", object, "$"));
-      text(object.notificationId, "$.notificationId");
+      opaqueId(object.notificationId, "$.notificationId");
       draft(object.draft, "$.draft");
       break;
     case "replace":
@@ -99,7 +100,7 @@ export function assertValidNotificationMutationCommand(
     case "markSeen":
     case "dismiss":
       exactKeys(object, "$", variantKeys("NotificationMutationCommand", object, "$"));
-      text(object.notificationId, "$.notificationId");
+      opaqueId(object.notificationId, "$.notificationId");
       break;
     case "clear": {
       exactKeys(object, "$", variantKeys("NotificationMutationCommand", object, "$"));
@@ -112,7 +113,7 @@ export function assertValidNotificationMutationCommand(
       );
       if (target.kind === "records") {
         array(target.notificationIds, "$.target.notificationIds").forEach((id, index) =>
-          text(id, `$.target.notificationIds[${index}]`),
+          opaqueId(id, `$.target.notificationIds[${index}]`),
         );
       }
       break;
@@ -129,7 +130,7 @@ export function assertValidNotificationMutationResult(
 ): asserts value is NotificationMutationResult {
   const object = record(value, "$");
   member(object.status, NOTIFICATION_MUTATION_STATUSES, "$.status");
-  text(object.requestId, "$.requestId");
+  opaqueId(object.requestId, "$.requestId");
   assertValidNotificationSnapshot(object.snapshot);
   if (object.status === "committed") {
     exactKeys(object, "$", variantKeys("NotificationMutationResult", object, "$"));
@@ -152,19 +153,19 @@ export function assertValidNotificationChangedEvent(
 ): asserts value is NotificationChangedEvent {
   const object = exact(value, "$", NOTIFICATIONS_FIELDS.NotificationChangedEvent);
   protocol(object.protocolVersion, "$.protocolVersion");
-  text(object.requestId, "$.requestId");
+  opaqueId(object.requestId, "$.requestId");
   authority(object.authority, "$.authority");
   natural(object.previousLedgerRevision, "$.previousLedgerRevision");
   natural(object.committedLedgerRevision, "$.committedLedgerRevision");
   array(object.affectedNotificationIds, "$.affectedNotificationIds").forEach((id, index) =>
-    text(id, `$.affectedNotificationIds[${index}]`),
+    opaqueId(id, `$.affectedNotificationIds[${index}]`),
   );
   member(object.kind, NOTIFICATION_CHANGED_KINDS, "$.kind");
 }
 
 function authority(value: unknown, path: string): void {
   const object = exact(value, path, NOTIFICATIONS_FIELDS.NotificationAuthorityProjection);
-  text(object.authorityId, `${path}.authorityId`);
+  opaqueId(object.authorityId, `${path}.authorityId`);
   positive(object.authorityEpoch, `${path}.authorityEpoch`);
 }
 
@@ -176,22 +177,22 @@ function limits(value: unknown, path: string): void {
 
 function draft(value: unknown, path: string): void {
   const object = exact(value, path, NOTIFICATIONS_FIELDS.NotificationDraftProjection);
-  text(object.sourceId, `${path}.sourceId`);
+  opaqueId(object.sourceId, `${path}.sourceId`);
   member(object.severity, NOTIFICATION_SEVERITIES, `${path}.severity`);
   text(object.title, `${path}.title`);
   text(object.summary, `${path}.summary`);
-  nullableText(object.causeId, `${path}.causeId`);
+  nullableOpaqueId(object.causeId, `${path}.causeId`);
   array(object.actions, `${path}.actions`).forEach((action, index) => {
     const item = exact(
       action,
       `${path}.actions[${index}]`,
       NOTIFICATIONS_FIELDS.NotificationActionProjection,
     );
-    text(item.referenceId, `${path}.actions[${index}].referenceId`);
+    opaqueId(item.referenceId, `${path}.actions[${index}].referenceId`);
     text(item.label, `${path}.actions[${index}].label`);
   });
-  nullableText(object.replacementKey, `${path}.replacementKey`);
-  nullableText(object.producerToken, `${path}.producerToken`);
+  nullableOpaqueId(object.replacementKey, `${path}.replacementKey`);
+  nullableOpaqueId(object.producerToken, `${path}.producerToken`);
   member(object.retentionClass, NOTIFICATION_RETENTION_CLASSES, `${path}.retentionClass`);
   if (object.presentationTimeUnixMs !== null) {
     integer(object.presentationTimeUnixMs, `${path}.presentationTimeUnixMs`);
@@ -203,7 +204,7 @@ function recordProjection(
   path: string,
 ): asserts value is NotificationRecordProjection {
   const object = exact(value, path, NOTIFICATIONS_FIELDS.NotificationRecordProjection);
-  text(object.notificationId, `${path}.notificationId`);
+  opaqueId(object.notificationId, `${path}.notificationId`);
   draft(object.draft, `${path}.draft`);
   positive(object.sequence, `${path}.sequence`);
   positive(object.lastChangedLedgerRevision, `${path}.lastChangedLedgerRevision`);
@@ -283,9 +284,14 @@ function text(value: unknown, path: string): void {
     fail(path, "expected nonempty string");
   }
 }
-function nullableText(value: unknown, path: string): void {
+function opaqueId(value: unknown, path: string): void {
+  if (!isOpaqueId(value)) {
+    fail(path, "expected bounded lowercase opaque id");
+  }
+}
+function nullableOpaqueId(value: unknown, path: string): void {
   if (value !== null) {
-    text(value, path);
+    opaqueId(value, path);
   }
 }
 function boolean(value: unknown, path: string): void {

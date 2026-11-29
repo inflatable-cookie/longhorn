@@ -370,3 +370,71 @@ where
 {
     serde_json::from_slice(&serde_json::to_vec(value).unwrap()).unwrap()
 }
+
+#[test]
+fn island_window_admits_only_its_ui_webview() {
+    use longhorn_tauri_config::TauriConfigOperationsState;
+    use tauri::{
+        LogicalPosition, LogicalSize, Webview, test::MockRuntime, webview::WebviewBuilder,
+    };
+    use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
+
+    let fixture = fixture();
+    let calls = Arc::new(Mutex::new(Vec::new()));
+    let assembly = ConfigOperationsHandlerAssembly::new(FixtureAuthority {
+        fixture: fixture.clone(),
+        calls: Arc::clone(&calls),
+    });
+    let app = tauri::test::mock_builder()
+        .invoke_handler(tauri::generate_handler![
+            longhorn_tauri_config::longhorn_config_snapshot
+        ])
+        .manage(TauriConfigOperationsState::new(Arc::new(assembly)))
+        .build(tauri::test::mock_context(tauri::test::noop_assets()))
+        .unwrap();
+    let window = WebviewWindowBuilder::new(&app, "settings", WebviewUrl::default())
+        .build()
+        .unwrap();
+    let ui: &Webview<MockRuntime> = window.as_ref();
+    let child = ui
+        .window()
+        .add_child(
+            WebviewBuilder::new("preview-island", WebviewUrl::default()),
+            LogicalPosition::new(0., 0.),
+            LogicalSize::new(100., 100.),
+        )
+        .unwrap();
+    assert!(app.get_webview_window("settings").is_none());
+
+    let body = serde_json::json!({ "command": fixture.commands.snapshot });
+    let invoke = |webview: &Webview<MockRuntime>| {
+        tauri::test::get_ipc_response(
+            &std::borrow::Cow::Borrowed(webview),
+            tauri::webview::InvokeRequest {
+                cmd: "longhorn_config_snapshot".into(),
+                callback: tauri::ipc::CallbackFn(0),
+                error: tauri::ipc::CallbackFn(1),
+                url: "tauri://localhost".parse().unwrap(),
+                body: tauri::ipc::InvokeBody::Json(body.clone()),
+                headers: Default::default(),
+                invoke_key: tauri::test::INVOKE_KEY.into(),
+            },
+        )
+    };
+    assert_eq!(
+        invoke(ui)
+            .unwrap()
+            .deserialize::<serde_json::Value>()
+            .unwrap(),
+        serde_json::json!(fixture.snapshot)
+    );
+    let error: ConfigOperationsHostError =
+        serde_json::from_value(invoke(&child).unwrap_err()).unwrap();
+    assert_eq!(
+        error.code,
+        longhorn_tauri_config::ConfigOperationsHostErrorCode::AuthorityUnavailable
+    );
+    assert!(!error.retryable);
+    assert!(error.message.contains("preview-island"));
+    assert_eq!(*calls.lock().unwrap(), ["snapshot:settings"]);
+}

@@ -6,7 +6,7 @@ use longhorn_surface_transfer::{
 };
 use longhorn_transfer::MonotonicClock;
 use longhorn_windowing::HostWindowHandle;
-use tauri::{Runtime, State, WebviewWindow};
+use tauri::{Runtime, State, Webview};
 
 use super::run_blocking;
 use crate::{
@@ -111,11 +111,11 @@ impl TauriSurfaceTransferState {
 /// Admits one current whole-Surface transfer session.
 #[tauri::command]
 pub async fn longhorn_transfer_start_surface<R: Runtime>(
-    window: WebviewWindow<R>,
+    webview: Webview<R>,
     state: State<'_, TauriSurfaceTransferState>,
     request: SurfaceSessionStartRequest,
 ) -> Result<SurfaceSessionResponse, TransferHostError> {
-    run_blocking(&state.commands, &window, move |commands, caller| {
+    run_blocking(&state.commands, &webview, move |commands, caller| {
         commands.start_surface(caller, request)
     })
     .await
@@ -124,11 +124,11 @@ pub async fn longhorn_transfer_start_surface<R: Runtime>(
 /// Commits one terminal whole-Surface transfer.
 #[tauri::command]
 pub async fn longhorn_transfer_commit_surface<R: Runtime>(
-    window: WebviewWindow<R>,
+    webview: Webview<R>,
     state: State<'_, TauriSurfaceTransferState>,
     request: SurfaceTransferCommand,
 ) -> Result<SurfaceTransferResponse, TransferHostError> {
-    run_blocking(&state.commands, &window, move |commands, caller| {
+    run_blocking(&state.commands, &webview, move |commands, caller| {
         commands.commit_surface(caller, request)
     })
     .await

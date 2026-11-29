@@ -2,7 +2,7 @@
 
 Status: active compiled boundary
 Owner: Tom
-Updated: 2026-11-28
+Updated: 2026-11-29
 Evidence: `003-foundation-boundary-characterization.md` (Git history);
 `013-typed-bridge-and-backend-topology-boundary.md` (Git history);
 `014-command-input-and-palette-boundary.md` (Git history)
@@ -118,6 +118,19 @@ the query can finish. A job's
 terminal event that arrives before its listener is registered is not replayed.
 See Q-007.
 
+## Tauri Caller Identity
+
+The window's UI webview shares the window label and speaks for that window.
+The bridge, command, config, history, history-tree, licence, notifications,
+operation, settings, transfer and update commands take the invoking
+`tauri::Webview` and check the label against its owning window before calling
+domain authority. This works when the window also hosts a native-content
+island. Child webviews receive a non-retryable host error. The bridge uses
+`invalidSession`, transfer uses `invalidCallerHandle`, and the other adapters
+use `authorityUnavailable`. Transfer snapshot hints target the calling UI webview.
+The bridge enables Tauri's `unstable` feature to resolve UI webviews for
+delivery by walking the owning window.
+
 ## Session Lifecycle
 
 - A session ends when its window does. `longhorn_tauri_bridge::bridge_plugin`
@@ -125,11 +138,6 @@ See Q-007.
   window-destroyed hook by default; hosts that install `TauriBridgeState::new`
   manually must wire `teardown_window` from `.on_window_event`. A destroyed
   window's session must stop validating, not linger.
-- The caller is the window, and only its UI webview (the one sharing the
-  window label) speaks for it. The UI webview keeps the bridge when the window
-  also hosts child webviews. A child webview's bridge command fails with
-  `invalidSession`, whatever session id it presents. `longhorn-tauri-bridge`
-  enables Tauri's `unstable` feature for this.
 - Session ids are per-session secrets. The authority provider must mint an
   unguessable id (128-bit random or better): session use requires only the id
   and the window label, and labels are predictable. Fixture-style ids
@@ -247,10 +255,10 @@ authority, and derives that strictness from it.** Concretely:
   refused before an item is read.
 - **Opaque identifiers follow one generated rule.** Rust declares the
   characters and byte bound, and the bindings emit them once as
-  `OPAQUE_ID_RULE`. The bridge, command, config, history, native-content,
-  operation, settings, Surface, transfer and Surface-transfer validators read
-  it. Command ids are the exception: contract 006 admits injected-port ids that
-  search has to fold.
+  `OPAQUE_ID_RULE`. The bridge, command, config, history, history-tree,
+  native-content, notifications, operation, settings, Surface, transfer and
+  Surface-transfer validators read it. Contract 006 allows injected-port
+  command ids that search has to fold.
 - **A rule Rust declares is generated, not copied.** Including rules that are
   not types: the connection state/reason matrix and the state-to-state
   transition matrix each lived in a `matches!` arm, were hand-copied into

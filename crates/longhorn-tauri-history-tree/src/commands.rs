@@ -7,7 +7,7 @@ use longhorn_history_tree::{
     ForkPathPageCommand, ForkPathPageSnapshot, ForkPruneCommand, ForkPruneResult,
     ForkRemovalReceiptProjection, ForkSnapshot,
 };
-use tauri::{AppHandle, Emitter, Runtime, State, WebviewWindow};
+use tauri::{AppHandle, Emitter, Runtime, State, Webview};
 
 use crate::{ForkHistoryHandlerAssembly, ForkHistoryHostAuthority, ForkHistoryHostError};
 
@@ -29,7 +29,7 @@ impl TauriForkHistoryState {
 
 async fn run_blocking<R: Runtime, T: Send + 'static>(
     state: State<'_, TauriForkHistoryState>,
-    window: &WebviewWindow<R>,
+    webview: &Webview<R>,
     action: impl FnOnce(
         &ForkHistoryHandlerAssembly<dyn ForkHistoryHostAuthority>,
         &str,
@@ -38,7 +38,14 @@ async fn run_blocking<R: Runtime, T: Send + 'static>(
     + 'static,
 ) -> Result<T, ForkHistoryHostError> {
     let assembly = Arc::clone(&state.assembly);
-    let label = window.label().to_owned();
+    let label = webview.label();
+    if webview.window().label() != label {
+        return Err(ForkHistoryHostError::authority(
+            format!("webview {label} is not its window's UI webview"),
+            false,
+        ));
+    }
+    let label = label.to_owned();
     tauri::async_runtime::spawn_blocking(move || action(&assembly, &label))
         .await
         .map_err(|_| ForkHistoryHostError::state_unavailable())?
@@ -47,20 +54,20 @@ async fn run_blocking<R: Runtime, T: Send + 'static>(
 /// Returns caller-authorized linear-default graph metadata.
 #[tauri::command]
 pub async fn longhorn_history_tree_snapshot<R: Runtime>(
-    window: WebviewWindow<R>,
+    webview: Webview<R>,
     state: State<'_, TauriForkHistoryState>,
 ) -> Result<ForkSnapshot, ForkHistoryHostError> {
-    run_blocking(state, &window, |assembly, label| assembly.snapshot(label)).await
+    run_blocking(state, &webview, |assembly, label| assembly.snapshot(label)).await
 }
 
 /// Returns one caller-authorized bounded path page.
 #[tauri::command]
 pub async fn longhorn_history_tree_path<R: Runtime>(
-    window: WebviewWindow<R>,
+    webview: Webview<R>,
     state: State<'_, TauriForkHistoryState>,
     command: ForkPathPageCommand,
 ) -> Result<ForkPathPageSnapshot, ForkHistoryHostError> {
-    run_blocking(state, &window, move |assembly, label| {
+    run_blocking(state, &webview, move |assembly, label| {
         assembly.path(label, command)
     })
     .await
@@ -69,11 +76,11 @@ pub async fn longhorn_history_tree_path<R: Runtime>(
 /// Returns one caller-authorized bounded branch page.
 #[tauri::command]
 pub async fn longhorn_history_tree_branches<R: Runtime>(
-    window: WebviewWindow<R>,
+    webview: Webview<R>,
     state: State<'_, TauriForkHistoryState>,
     command: ForkBranchPageCommand,
 ) -> Result<ForkBranchPageSnapshot, ForkHistoryHostError> {
-    run_blocking(state, &window, move |assembly, label| {
+    run_blocking(state, &webview, move |assembly, label| {
         assembly.branches(label, command)
     })
     .await
@@ -82,11 +89,11 @@ pub async fn longhorn_history_tree_branches<R: Runtime>(
 /// Returns one caller-authorized bounded continuation page.
 #[tauri::command]
 pub async fn longhorn_history_tree_continuations<R: Runtime>(
-    window: WebviewWindow<R>,
+    webview: Webview<R>,
     state: State<'_, TauriForkHistoryState>,
     command: ForkContinuationPageCommand,
 ) -> Result<ForkContinuationPageSnapshot, ForkHistoryHostError> {
-    run_blocking(state, &window, move |assembly, label| {
+    run_blocking(state, &webview, move |assembly, label| {
         assembly.continuations(label, command)
     })
     .await
@@ -98,16 +105,16 @@ pub async fn longhorn_history_tree_continuations<R: Runtime>(
 /// entries that may no longer exist, so the invalidation is not optional.
 #[tauri::command]
 pub async fn longhorn_history_tree_delete_continuation<R: Runtime>(
-    window: WebviewWindow<R>,
+    webview: Webview<R>,
     state: State<'_, TauriForkHistoryState>,
     command: ForkDeleteContinuationCommand,
 ) -> Result<ForkDeleteResult, ForkHistoryHostError> {
-    let result = run_blocking(state, &window, move |assembly, label| {
+    let result = run_blocking(state, &webview, move |assembly, label| {
         assembly.delete_continuation(label, command)
     })
     .await?;
     if let ForkDeleteResult::Deleted { receipt } = &result
-        && let Err(error) = window.emit(
+        && let Err(error) = webview.emit(
             FORK_HISTORY_CHANGED_EVENT,
             fork_retention_changed_event(receipt),
         )
@@ -123,16 +130,16 @@ pub async fn longhorn_history_tree_delete_continuation<R: Runtime>(
 /// entries. Publishes `ForkChangedKind::Retention` only when something went.
 #[tauri::command]
 pub async fn longhorn_history_tree_prune<R: Runtime>(
-    window: WebviewWindow<R>,
+    webview: Webview<R>,
     state: State<'_, TauriForkHistoryState>,
     command: ForkPruneCommand,
 ) -> Result<ForkPruneResult, ForkHistoryHostError> {
-    let result = run_blocking(state, &window, move |assembly, label| {
+    let result = run_blocking(state, &webview, move |assembly, label| {
         assembly.prune(label, command)
     })
     .await?;
     if let ForkPruneResult::Pruned { receipt } = &result
-        && let Err(error) = window.emit(
+        && let Err(error) = webview.emit(
             FORK_HISTORY_CHANGED_EVENT,
             fork_retention_changed_event(receipt),
         )
@@ -145,16 +152,16 @@ pub async fn longhorn_history_tree_prune<R: Runtime>(
 /// Applies and commits one caller-authorized graph navigation.
 #[tauri::command]
 pub async fn longhorn_history_tree_navigate<R: Runtime>(
-    window: WebviewWindow<R>,
+    webview: Webview<R>,
     state: State<'_, TauriForkHistoryState>,
     command: ForkNavigationCommand,
 ) -> Result<ForkNavigationResult, ForkHistoryHostError> {
-    let result = run_blocking(state, &window, move |assembly, label| {
+    let result = run_blocking(state, &webview, move |assembly, label| {
         assembly.navigate(label, command)
     })
     .await?;
     if let Some(event) = fork_history_changed_event(&result)
-        && let Err(error) = window.emit(FORK_HISTORY_CHANGED_EVENT, event)
+        && let Err(error) = webview.emit(FORK_HISTORY_CHANGED_EVENT, event)
     {
         longhorn_core::report_best_effort_failure("history-tree.changed-emit", error);
     }

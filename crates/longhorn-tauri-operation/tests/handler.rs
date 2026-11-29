@@ -168,3 +168,77 @@ fn mutation_events_only_project_committed_revision_changes() {
     assert!(operation_mutation_changed_event(&committed).is_some());
     assert!(operation_mutation_changed_event(&rejected).is_none());
 }
+
+#[test]
+fn island_window_admits_only_its_ui_webview() {
+    use longhorn_tauri_operation::TauriOperationState;
+    use tauri::{
+        LogicalPosition, LogicalSize, Webview, test::MockRuntime, webview::WebviewBuilder,
+    };
+    use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
+
+    let fixture: Value =
+        serde_json::from_str(include_str!("../../../fixtures/operation/protocol-v1.json")).unwrap();
+    let calls = Arc::new(Mutex::new(Vec::new()));
+    let assembly = OperationHandlerAssembly::new(
+        FixtureAuthority {
+            fixture: fixture.clone(),
+            callers: Arc::clone(&calls),
+        },
+        RecordingExecutor {
+            requests: Arc::new(Mutex::new(Vec::new())),
+            fail: false,
+        },
+    );
+    let app = tauri::test::mock_builder()
+        .invoke_handler(tauri::generate_handler![
+            longhorn_tauri_operation::longhorn_operation_snapshot
+        ])
+        .manage(TauriOperationState::new(Arc::new(assembly)))
+        .build(tauri::test::mock_context(tauri::test::noop_assets()))
+        .unwrap();
+    let window = WebviewWindowBuilder::new(&app, "operations", WebviewUrl::default())
+        .build()
+        .unwrap();
+    let ui: &Webview<MockRuntime> = window.as_ref();
+    let child = ui
+        .window()
+        .add_child(
+            WebviewBuilder::new("preview-island", WebviewUrl::default()),
+            LogicalPosition::new(0., 0.),
+            LogicalSize::new(100., 100.),
+        )
+        .unwrap();
+    assert!(app.get_webview_window("operations").is_none());
+
+    let body = serde_json::json!({ "query": fixture["snapshotQuery"] });
+    let invoke = |webview: &Webview<MockRuntime>| {
+        tauri::test::get_ipc_response(
+            &std::borrow::Cow::Borrowed(webview),
+            tauri::webview::InvokeRequest {
+                cmd: "longhorn_operation_snapshot".into(),
+                callback: tauri::ipc::CallbackFn(0),
+                error: tauri::ipc::CallbackFn(1),
+                url: "tauri://localhost".parse().unwrap(),
+                body: tauri::ipc::InvokeBody::Json(body.clone()),
+                headers: Default::default(),
+                invoke_key: tauri::test::INVOKE_KEY.into(),
+            },
+        )
+    };
+    assert_eq!(
+        invoke(ui)
+            .unwrap()
+            .deserialize::<serde_json::Value>()
+            .unwrap(),
+        serde_json::json!(fixture["snapshotResponse"])
+    );
+    let error: OperationHostError = serde_json::from_value(invoke(&child).unwrap_err()).unwrap();
+    assert_eq!(
+        error.code,
+        longhorn_tauri_operation::OperationHostErrorCode::AuthorityUnavailable
+    );
+    assert!(!error.retryable);
+    assert!(error.message.contains("preview-island"));
+    assert_eq!(*calls.lock().unwrap(), ["operations"]);
+}

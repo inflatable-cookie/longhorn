@@ -216,14 +216,17 @@ fn snapshot_command_orders_window_hints_without_waiting_for_another_probe() {
 
     use longhorn_tauri_transfer::{
         AssembledTransferCommands, PanelTransferAdapter, TRANSFER_CLIENT_CHANGED_EVENT,
-        TauriTransferState, TransferCallerAuthority, TransferSessionRegistrar,
-        longhorn_transfer_snapshot,
+        TauriTransferState, TransferCallerAuthority, TransferHostError, TransferHostErrorCode,
+        TransferSessionRegistrar,
     };
     use longhorn_transfer::{
         PanelSessionStartRequest, PanelTransferCommand, PanelTransferResponse,
         TerminalTransferAttempt, TransferClientSnapshot, TransferSessionResponse,
     };
-    use tauri::{Listener, Manager, WebviewWindowBuilder};
+    use tauri::{
+        Listener, LogicalPosition, LogicalSize, Manager, Webview, WebviewUrl, WebviewWindowBuilder,
+        test::MockRuntime, webview::WebviewBuilder,
+    };
 
     struct SnapshotOnly;
 
@@ -266,6 +269,9 @@ fn snapshot_command_orders_window_hints_without_waiting_for_another_probe() {
     let handler = TransferHandlerAssembly::new(runtime, Clock, limits());
     let commands = Arc::new(AssembledTransferCommands::new(handler, SnapshotOnly));
     let app = tauri::test::mock_builder()
+        .invoke_handler(tauri::generate_handler![
+            longhorn_tauri_transfer::longhorn_transfer_snapshot
+        ])
         .manage(TauriTransferState::new(commands))
         .build(tauri::test::mock_context(tauri::test::noop_assets()))
         .unwrap();
@@ -275,6 +281,17 @@ fn snapshot_command_orders_window_hints_without_waiting_for_another_probe() {
     let other = WebviewWindowBuilder::new(&app, "other", tauri::WebviewUrl::default())
         .build()
         .unwrap();
+
+    let ui: &Webview<MockRuntime> = main.as_ref();
+    let child = ui
+        .window()
+        .add_child(
+            WebviewBuilder::new("preview-island", WebviewUrl::default()),
+            LogicalPosition::new(0., 0.),
+            LogicalSize::new(100., 100.),
+        )
+        .unwrap();
+    assert!(app.get_webview_window("main").is_none());
 
     let (events, received_events) = mpsc::channel();
     for window in [&main, &other] {
@@ -287,21 +304,49 @@ fn snapshot_command_orders_window_hints_without_waiting_for_another_probe() {
                 .unwrap();
         });
     }
-    let snapshot = |window: tauri::WebviewWindow<tauri::test::MockRuntime>| {
-        tauri::async_runtime::block_on(longhorn_transfer_snapshot(
-            window.clone(),
-            window.state::<TauriTransferState>(),
-        ))
-        .unwrap()
+    for webview in [ui, &child] {
+        let events = events.clone();
+        let label = webview.label().to_owned();
+        webview.listen(TRANSFER_CLIENT_CHANGED_EVENT, move |event| {
+            let snapshot: TransferClientSnapshot = serde_json::from_str(event.payload()).unwrap();
+            events
+                .send((label.clone(), snapshot.client_epoch()))
+                .unwrap();
+        });
+    }
+    let invoke_snapshot = |webview: &Webview<MockRuntime>| {
+        tauri::test::get_ipc_response(
+            &std::borrow::Cow::Borrowed(webview),
+            tauri::webview::InvokeRequest {
+                cmd: "longhorn_transfer_snapshot".into(),
+                callback: tauri::ipc::CallbackFn(0),
+                error: tauri::ipc::CallbackFn(1),
+                url: "tauri://localhost".parse().unwrap(),
+                body: tauri::ipc::InvokeBody::Json(serde_json::json!({})),
+                headers: Default::default(),
+                invoke_key: tauri::test::INVOKE_KEY.into(),
+            },
+        )
+        .map(|response| response.deserialize::<TransferClientSnapshot>().unwrap())
     };
-    let first_window = main.clone();
-    let first = thread::spawn(move || snapshot(first_window));
+    let error: TransferHostError =
+        serde_json::from_value(invoke_snapshot(&child).unwrap_err()).unwrap();
+    assert_eq!(error.code, TransferHostErrorCode::InvalidCallerHandle);
+    assert!(!error.retryable);
+    assert!(error.message.contains("preview-island"));
+
+    let first_ui = ui.clone();
+    let first = thread::spawn(move || invoke_snapshot(&first_ui).unwrap());
     reached_recheck.recv_timeout(timeout).unwrap();
 
     let (completed, progress) = mpsc::channel();
     let concurrent = thread::spawn(move || {
-        completed.send(snapshot(other)).unwrap();
-        completed.send(snapshot(main)).unwrap();
+        completed
+            .send(invoke_snapshot(other.as_ref()).unwrap())
+            .unwrap();
+        completed
+            .send(invoke_snapshot(main.as_ref()).unwrap())
+            .unwrap();
     });
     let other_before_release = progress.recv_timeout(timeout);
     let main_before_release = if other_before_release.is_ok() {
@@ -320,6 +365,7 @@ fn snapshot_command_orders_window_hints_without_waiting_for_another_probe() {
         received_events.try_iter().collect::<Vec<_>>(),
         [
             ("other".to_owned(), other.client_epoch()),
+            ("main".to_owned(), main.client_epoch()),
             ("main".to_owned(), main.client_epoch()),
         ]
     );

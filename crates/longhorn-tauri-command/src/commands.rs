@@ -6,7 +6,7 @@ use longhorn_command_config::{
     CommandKeymapMutationResult, CommandKeymapPreview, CommandKeymapPreviewResult,
     CommandKeymapProtocolVersion, CommandKeymapReset,
 };
-use tauri::{AppHandle, Emitter, Runtime, State, WebviewWindow};
+use tauri::{AppHandle, Emitter, Runtime, State, Webview};
 
 use crate::{CommandHandlerAssembly, CommandHostAuthority, CommandHostError};
 
@@ -30,7 +30,7 @@ impl TauriCommandState {
 
 async fn run_blocking<R: Runtime, T: Send + 'static>(
     state: State<'_, TauriCommandState>,
-    window: &WebviewWindow<R>,
+    webview: &Webview<R>,
     action: impl FnOnce(
         &CommandHandlerAssembly<dyn CommandHostAuthority>,
         &str,
@@ -39,7 +39,14 @@ async fn run_blocking<R: Runtime, T: Send + 'static>(
     + 'static,
 ) -> Result<T, CommandHostError> {
     let assembly = Arc::clone(&state.assembly);
-    let label = window.label().to_owned();
+    let label = webview.label();
+    if webview.window().label() != label {
+        return Err(CommandHostError::authority(
+            format!("webview {label} is not its window's UI webview"),
+            false,
+        ));
+    }
+    let label = label.to_owned();
     tauri::async_runtime::spawn_blocking(move || action(&assembly, &label))
         .await
         .map_err(|_| CommandHostError::state_unavailable())?
@@ -48,29 +55,29 @@ async fn run_blocking<R: Runtime, T: Send + 'static>(
 /// Returns the caller-authorized sealed command catalogue.
 #[tauri::command]
 pub async fn longhorn_command_catalogue<R: Runtime>(
-    window: WebviewWindow<R>,
+    webview: Webview<R>,
     state: State<'_, TauriCommandState>,
 ) -> Result<CommandCatalogueSnapshot, CommandHostError> {
-    run_blocking(state, &window, |assembly, label| assembly.catalogue(label)).await
+    run_blocking(state, &webview, |assembly, label| assembly.catalogue(label)).await
 }
 
 /// Loads the checked effective keymap.
 #[tauri::command]
 pub async fn longhorn_command_keymap<R: Runtime>(
-    window: WebviewWindow<R>,
+    webview: Webview<R>,
     state: State<'_, TauriCommandState>,
 ) -> Result<CommandKeymapLoadOutcome, CommandHostError> {
-    run_blocking(state, &window, |assembly, label| assembly.keymap(label)).await
+    run_blocking(state, &webview, |assembly, label| assembly.keymap(label)).await
 }
 
 /// Previews one checked keymap patch.
 #[tauri::command]
 pub async fn longhorn_command_keymap_preview<R: Runtime>(
-    window: WebviewWindow<R>,
+    webview: Webview<R>,
     state: State<'_, TauriCommandState>,
     request: CommandKeymapPreview,
 ) -> Result<CommandKeymapPreviewResult, CommandHostError> {
-    run_blocking(state, &window, move |assembly, label| {
+    run_blocking(state, &webview, move |assembly, label| {
         assembly.preview(label, request)
     })
     .await
@@ -79,15 +86,15 @@ pub async fn longhorn_command_keymap_preview<R: Runtime>(
 /// Commits one exact accepted keymap preview.
 #[tauri::command]
 pub async fn longhorn_command_keymap_commit<R: Runtime>(
-    window: WebviewWindow<R>,
+    webview: Webview<R>,
     state: State<'_, TauriCommandState>,
     request: CommandKeymapCommit,
 ) -> Result<CommandKeymapMutationResult, CommandHostError> {
-    let result = run_blocking(state, &window, move |assembly, label| {
+    let result = run_blocking(state, &webview, move |assembly, label| {
         assembly.commit(label, request)
     })
     .await?;
-    if let Err(error) = publish_mutation_hint(&window, &result) {
+    if let Err(error) = publish_mutation_hint(&webview, &result) {
         longhorn_core::report_best_effort_failure("command.mutation-hint-emit", error);
     }
     Ok(result)
@@ -96,15 +103,15 @@ pub async fn longhorn_command_keymap_commit<R: Runtime>(
 /// Resets the effective keymap to the compiled default.
 #[tauri::command]
 pub async fn longhorn_command_keymap_reset<R: Runtime>(
-    window: WebviewWindow<R>,
+    webview: Webview<R>,
     state: State<'_, TauriCommandState>,
     request: CommandKeymapReset,
 ) -> Result<CommandKeymapMutationResult, CommandHostError> {
-    let result = run_blocking(state, &window, move |assembly, label| {
+    let result = run_blocking(state, &webview, move |assembly, label| {
         assembly.reset(label, request)
     })
     .await?;
-    if let Err(error) = publish_mutation_hint(&window, &result) {
+    if let Err(error) = publish_mutation_hint(&webview, &result) {
         longhorn_core::report_best_effort_failure("command.mutation-hint-emit", error);
     }
     Ok(result)
@@ -129,13 +136,13 @@ pub fn publish_keymap_changed<R: Runtime>(
 }
 
 fn publish_mutation_hint<R: Runtime>(
-    window: &WebviewWindow<R>,
+    webview: &Webview<R>,
     result: &CommandKeymapMutationResult,
 ) -> Result<(), CommandHostError> {
     let Some(event) = keymap_changed_event(result) else {
         return Ok(());
     };
-    window
+    webview
         .emit(COMMAND_KEYMAP_CHANGED_EVENT, event)
         .map_err(|error| CommandHostError::event_publication(error.to_string()))
 }

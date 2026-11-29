@@ -16,7 +16,7 @@ tauri.workspace = true
 
 [dev-dependencies]
 serde_json.workspace = true
-tauri = { workspace = true, features = ["test"] }
+tauri = { workspace = true, features = ["test", "unstable"] }
 
 [lints]
 workspace = true

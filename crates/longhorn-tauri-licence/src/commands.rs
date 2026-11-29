@@ -5,7 +5,7 @@ use longhorn_licence::{
     LicenceOutcomeProjection, LicenceProtocolVersion, LicenceRefreshCommand,
     LicenceReleaseSeatCommand, LicenceRenameSeatCommand, LicenceSnapshot,
 };
-use tauri::{AppHandle, Emitter, Runtime, State, WebviewWindow};
+use tauri::{AppHandle, Emitter, Runtime, State, Webview};
 
 use crate::{LicenceHandlerAssembly, LicenceHostAuthority, LicenceHostError};
 
@@ -27,7 +27,7 @@ impl TauriLicenceState {
 
 async fn run_blocking<R: Runtime, T: Send + 'static>(
     state: State<'_, TauriLicenceState>,
-    window: &WebviewWindow<R>,
+    webview: &Webview<R>,
     action: impl FnOnce(
         &LicenceHandlerAssembly<dyn LicenceHostAuthority>,
         &str,
@@ -36,7 +36,14 @@ async fn run_blocking<R: Runtime, T: Send + 'static>(
     + 'static,
 ) -> Result<T, LicenceHostError> {
     let assembly = Arc::clone(&state.assembly);
-    let label = window.label().to_owned();
+    let label = webview.label();
+    if webview.window().label() != label {
+        return Err(LicenceHostError::authority(
+            format!("webview {label} is not its window's UI webview"),
+            false,
+        ));
+    }
+    let label = label.to_owned();
     tauri::async_runtime::spawn_blocking(move || action(&assembly, &label))
         .await
         .map_err(|_| LicenceHostError::state_unavailable())?
@@ -45,80 +52,80 @@ async fn run_blocking<R: Runtime, T: Send + 'static>(
 /// Returns caller-authorized licence state.
 #[tauri::command]
 pub async fn longhorn_licence_snapshot<R: Runtime>(
-    window: WebviewWindow<R>,
+    webview: Webview<R>,
     state: State<'_, TauriLicenceState>,
 ) -> Result<LicenceSnapshot, LicenceHostError> {
-    run_blocking(state, &window, |assembly, label| assembly.snapshot(label)).await
+    run_blocking(state, &webview, |assembly, label| assembly.snapshot(label)).await
 }
 
 /// Presents a credential and asks for a licence.
 #[tauri::command]
 pub async fn longhorn_licence_activate<R: Runtime>(
-    window: WebviewWindow<R>,
+    webview: Webview<R>,
     state: State<'_, TauriLicenceState>,
     command: LicenceActivateCommand,
 ) -> Result<LicenceOutcomeProjection, LicenceHostError> {
-    let outcome = run_blocking(state, &window, move |assembly, label| {
+    let outcome = run_blocking(state, &webview, move |assembly, label| {
         assembly.activate(label, command)
     })
     .await?;
-    emitting(&window, outcome, LicenceChangedKind::Activated)
+    emitting(&webview, outcome, LicenceChangedKind::Activated)
 }
 
 /// Releases this machine's seat.
 #[tauri::command]
 pub async fn longhorn_licence_deactivate<R: Runtime>(
-    window: WebviewWindow<R>,
+    webview: Webview<R>,
     state: State<'_, TauriLicenceState>,
     command: LicenceDeactivateCommand,
 ) -> Result<LicenceOutcomeProjection, LicenceHostError> {
-    let outcome = run_blocking(state, &window, move |assembly, label| {
+    let outcome = run_blocking(state, &webview, move |assembly, label| {
         assembly.deactivate(label, command)
     })
     .await?;
-    emitting(&window, outcome, LicenceChangedKind::Deactivated)
+    emitting(&webview, outcome, LicenceChangedKind::Deactivated)
 }
 
 /// Re-checks the lease now.
 #[tauri::command]
 pub async fn longhorn_licence_refresh<R: Runtime>(
-    window: WebviewWindow<R>,
+    webview: Webview<R>,
     state: State<'_, TauriLicenceState>,
     command: LicenceRefreshCommand,
 ) -> Result<LicenceOutcomeProjection, LicenceHostError> {
-    let outcome = run_blocking(state, &window, move |assembly, label| {
+    let outcome = run_blocking(state, &webview, move |assembly, label| {
         assembly.refresh(label, command)
     })
     .await?;
-    emitting(&window, outcome, LicenceChangedKind::Refreshed)
+    emitting(&webview, outcome, LicenceChangedKind::Refreshed)
 }
 
 /// Releases a named machine's seat.
 #[tauri::command]
 pub async fn longhorn_licence_release_seat<R: Runtime>(
-    window: WebviewWindow<R>,
+    webview: Webview<R>,
     state: State<'_, TauriLicenceState>,
     command: LicenceReleaseSeatCommand,
 ) -> Result<LicenceOutcomeProjection, LicenceHostError> {
-    let outcome = run_blocking(state, &window, move |assembly, label| {
+    let outcome = run_blocking(state, &webview, move |assembly, label| {
         assembly.release_seat(label, command)
     })
     .await?;
-    emitting(&window, outcome, LicenceChangedKind::SeatReleased)
+    emitting(&webview, outcome, LicenceChangedKind::SeatReleased)
 }
 
 /// Renames a machine's seat.
 #[tauri::command]
 pub async fn longhorn_licence_rename_seat<R: Runtime>(
-    window: WebviewWindow<R>,
+    webview: Webview<R>,
     state: State<'_, TauriLicenceState>,
     command: LicenceRenameSeatCommand,
 ) -> Result<LicenceOutcomeProjection, LicenceHostError> {
-    let outcome = run_blocking(state, &window, move |assembly, label| {
+    let outcome = run_blocking(state, &webview, move |assembly, label| {
         assembly.rename_seat(label, command)
     })
     .await?;
-    emitting(&window, outcome, LicenceChangedKind::SeatRelabelled)
+    emitting(&webview, outcome, LicenceChangedKind::SeatRelabelled)
 }
 
 /// Publishes a trusted licence invalidation hint after an external commit.
@@ -155,12 +162,12 @@ pub fn licence_changed_event(
 
 /// Emits the hint for a committed outcome, then returns it.
 fn emitting<R: Runtime>(
-    window: &WebviewWindow<R>,
+    webview: &Webview<R>,
     outcome: LicenceOutcomeProjection,
     kind: LicenceChangedKind,
 ) -> Result<LicenceOutcomeProjection, LicenceHostError> {
     if let Some(event) = licence_changed_event(&outcome, kind)
-        && let Err(error) = window.emit(LICENCE_CHANGED_EVENT, event)
+        && let Err(error) = webview.emit(LICENCE_CHANGED_EVENT, event)
     {
         longhorn_core::report_best_effort_failure("licence.changed-emit", error);
     }

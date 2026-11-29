@@ -2,7 +2,9 @@ import { describe, expect, it } from "bun:test";
 import {
   assertForkDeleteResult,
   assertForkPruneResult,
+  assertForkSnapshot,
 } from "../../src/history-tree/validation.ts";
+import { OPAQUE_ID_RULE } from "../../src/core/generated/identifiers.ts";
 import { isRecord } from "../../src/core/record.ts";
 import { ForkHistoryClient } from "../../src/history-tree/client.ts";
 import { SerializedForkHistoryPort } from "../../src/history-tree/serialized.ts";
@@ -67,6 +69,18 @@ describe("fork-history direct and serialized conformance", () => {
       ).toEqual(branchPage);
     });
   }
+  it("uses the Rust grammar for required and nullable history identifiers", () => {
+    const value = clone(snapshot);
+    value.summary.currentEntryId = "a".repeat(OPAQUE_ID_RULE.maximumBytes);
+    assertForkSnapshot(value);
+
+    value.summary.currentEntryId += "a";
+    expect(() => assertForkSnapshot(value)).toThrow(/currentEntryId.*opaque id/);
+
+    value.summary.currentEntryId = null;
+    value.summary.historyId = "History/a";
+    expect(() => assertForkSnapshot(value)).toThrow(/historyId.*opaque id/);
+  });
   it("accepts typed retention refusals on both operations", async () => {
     const value = port();
     const rejection = { code: "staleRevision", detail: "stale", refreshRequired: true } as const;
