@@ -227,21 +227,12 @@ export class UpdateController {
   }
 
   /** Replaces the current subscription, including after a reported failure. */
-  async restart(): Promise<void> {
-    const status = this.status;
-    const stopping = this.stop();
-    const revision = this.#lifecycle.revision;
-    try {
-      await stopping;
-    } catch (error) {
-      // Disposal can repeat the failure already reported by the subscription.
-      if (status.kind !== "failed" || !Object.is(error, status.error)) {
-        throw error;
-      }
-    }
-    if (this.#lifecycle.revision === revision) {
-      await this.start();
-    }
+  restart(): Promise<void> {
+    return this.#lifecycle.restart(
+      this.status,
+      () => this.stop(),
+      () => this.start(),
+    );
   }
 
   stop(): Promise<void> {

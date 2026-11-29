@@ -349,6 +349,25 @@ describe("update client", () => {
 });
 
 describe("update controller", () => {
+  test("restarts its subscription after a snapshot failure", async () => {
+    const port = new Port();
+    const load = port.snapshot.bind(port);
+    let first = true;
+    port.snapshot = async () => {
+      if (first) {
+        first = false;
+        throw new Error("load");
+      }
+      return load();
+    };
+    const controller = new UpdateController({ port });
+    await controller.start();
+    expect(controller.status.kind).toBe("failed");
+    await controller.restart();
+    expect(controller.status.kind).toBe("ready");
+    await controller.stop();
+  });
+
   test("a malformed change event closes the subscription and stays visible", async () => {
     const port = new Port();
     let receive: ((event: unknown) => void) | undefined;

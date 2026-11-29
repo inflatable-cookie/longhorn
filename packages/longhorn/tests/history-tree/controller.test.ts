@@ -97,6 +97,25 @@ async function waitFor(condition: () => boolean): Promise<void> {
   throw new Error("condition never held");
 }
 describe("fork-history controller", () => {
+  it("restarts its subscription after a snapshot failure", async () => {
+    const state = tracked();
+    const load = state.port.snapshot.bind(state.port);
+    let first = true;
+    state.port.snapshot = async () => {
+      if (first) {
+        first = false;
+        throw new Error("load");
+      }
+      return load();
+    };
+    const controller = new ForkHistoryController({ port: state.port });
+    await controller.start();
+    expect(controller.status.kind).toBe("failed");
+    await controller.restart();
+    expect(controller.status.kind).toBe("ready");
+    await controller.stop();
+  });
+
   it("rejects controller page sizes above the generated hard ceiling", () => {
     expect(() => new ForkHistoryController({ port: tracked().port, pathPageSize: 257 })).toThrow(
       "1..256",

@@ -71,6 +71,25 @@ class LivePort implements NotificationPort {
 }
 
 describe("notification controller", () => {
+  test("restarts its subscription after a snapshot failure", async () => {
+    const port = new LivePort();
+    const load = port.snapshot.bind(port);
+    let first = true;
+    port.snapshot = async (query) => {
+      if (first) {
+        first = false;
+        throw new Error("load");
+      }
+      return load(query);
+    };
+    const controller = new NotificationController({ port });
+    await controller.start();
+    expect(controller.status.kind).toBe("failed");
+    await controller.restart();
+    expect(controller.status.kind).toBe("ready");
+    await controller.stop();
+  });
+
   test("a mutation that settles after stop leaves the renderer empty", async () => {
     let complete!: () => void;
     const gate = new Promise<void>((resolve) => {

@@ -31,6 +31,34 @@ describe("notification Svelte and public Poodle adapters", () => {
     expect(port.listeners.size).toBe(0);
   });
 
+  it("observes retry teardown failure and its synchronous clearing", async () => {
+    const { port, session } = createMountedSession();
+    const refreshError = new Error("notification refresh failed");
+    const teardownError = new Error("notification unlisten failed");
+    const listen = port.listen.bind(port);
+    vi.spyOn(port, "listen").mockImplementationOnce((listener) => {
+      const unlisten = listen(listener);
+      return async () => {
+        await unlisten();
+        throw teardownError;
+      };
+    });
+    await session.start();
+    vi.spyOn(port, "snapshot").mockRejectedValueOnce(refreshError);
+    port.publish(withNewRecord(port.snapshotValue));
+    await waitFor(() => expect(session.status).toEqual({ kind: "failed", error: refreshError }));
+    const statuses: Array<typeof session.status> = [];
+    const unobserve = session.observe(() => statuses.push(session.status));
+    await expect(session.retry()).rejects.toBe(teardownError);
+    expect(statuses).toContainEqual({ kind: "failed", error: teardownError });
+    statuses.length = 0;
+    const stopping = session.stop();
+    expect(statuses.length).toBeGreaterThan(0);
+    expect(statuses[0]).not.toEqual({ kind: "failed", error: teardownError });
+    await stopping;
+    unobserve();
+  });
+
   it("keeps notification authority behind commands and observation", async () => {
     const { session } = createMountedSession();
     await session.start();

@@ -40,13 +40,15 @@ it("mounts public Poodle composition, loads branches explicitly, and tears down"
   expect(Object.isFrozen(session.path?.entries)).toBe(true);
   const observer = vi.fn();
   const unobserve = session.observe(observer);
-  const loading = session.loadBranches();
-  await loading;
+  const stopping = session.stop();
+  expect(session.status.kind).toBe("idle");
   expect(observer).toHaveBeenCalled();
+  await stopping;
   unobserve();
+  await session.start();
   await fireEvent.click(mounted.getByRole("button", { name: "Branches" }));
   await waitFor(() => expect(session.branches?.branches).toHaveLength(2));
   await Promise.resolve(mounted.unmount());
   await waitFor(() => expect(listeners.size).toBe(0));
-  expect(unlisten).toBe(1);
+  expect(unlisten).toBe(2);
 });

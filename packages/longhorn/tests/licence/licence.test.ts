@@ -185,6 +185,25 @@ async function ready(state: LicenceSnapshot): Promise<LicenceController> {
 }
 
 describe("licence controller", () => {
+  test("restarts its subscription after a snapshot failure", async () => {
+    const port = new Port();
+    const load = port.snapshot.bind(port);
+    let first = true;
+    port.snapshot = async () => {
+      if (first) {
+        first = false;
+        throw new Error("load");
+      }
+      return load();
+    };
+    const controller = new LicenceController({ port });
+    await controller.start();
+    expect(controller.status.kind).toBe("failed");
+    await controller.restart();
+    expect(controller.status.kind).toBe("ready");
+    await controller.stop();
+  });
+
   test("an event received during registration can fail and close the subscription", async () => {
     let disposed = 0;
     const port = new (class extends Port {
