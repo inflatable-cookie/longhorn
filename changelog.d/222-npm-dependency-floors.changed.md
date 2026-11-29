@@ -1,0 +1,1 @@
+`@inflatable-cookie/longhorn-tauri` now peers on `@tauri-apps/api` `^2.13.0` (was `^2.10.1`). Upgrade `@tauri-apps/api` to 2.13 or later together with Longhorn. No Longhorn type, export or wire format changes, and the Svelte and Poodle peer ranges are unchanged.

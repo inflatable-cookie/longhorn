@@ -25,7 +25,7 @@ describe("@inflatable-cookie/longhorn-tauri package boundary", () => {
     expect(metadata.dependencies).toBeUndefined();
     expect(metadata.peerDependencies).toEqual({
       "@inflatable-cookie/longhorn": longhornVersion(),
-      "@tauri-apps/api": "^2.10.1",
+      "@tauri-apps/api": "^2.13.0",
     });
   });
 

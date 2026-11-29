@@ -2,7 +2,7 @@
 
 Status: promoted
 Owner: Tom
-Updated: 2026-08-02
+Updated: 2026-11-29
 Contracts: 002, 004-007, 009-014
 
 ## Boundary
@@ -31,8 +31,8 @@ Package-count columns were dropped on 2026-08-15: they dated from the
 `examples/greenfield-compositions/` are the live selection to copy.
 
 Every renderer also selects the five public Poodle packages reached by the
-component and token roots. One Svelte 5.38.6 and Tauri API 2.10.1 runtime
-resolves in each isolated install.
+component and token roots. One Svelte and one Tauri API runtime resolves in
+each isolated install.
 
 Full hosting selects linear history only. Forkable history remains an explicit
 later choice. Optional server makes `longhorn-bridge` and

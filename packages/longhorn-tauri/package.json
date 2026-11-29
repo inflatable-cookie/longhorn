@@ -75,7 +75,7 @@
   ],
   "peerDependencies": {
     "@inflatable-cookie/longhorn": "0.6.0",
-    "@tauri-apps/api": "^2.10.1"
+    "@tauri-apps/api": "^2.13.0"
   },
   "sideEffects": false,
   "publishConfig": {

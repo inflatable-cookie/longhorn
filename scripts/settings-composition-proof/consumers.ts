@@ -158,7 +158,7 @@ async function verifyConsumer(context: ProofContext, shape: string, policy: Shap
   await assertImportsAbsent(stage, policy.forbiddenImports);
   await assertLonghornGraphExact(stage);
   const svelte = await installedPackage(stage, "svelte");
-  if (svelte.manifest.version !== "5.56.8") {
+  if (svelte.manifest.version !== "5.59.2") {
     throw new Error(`${shape} installed unexpected Svelte version`);
   }
   await assertSingleSvelteRuntime(stage);

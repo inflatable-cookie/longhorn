@@ -40,6 +40,13 @@ export default defineConfig({
           name: "ssr",
           environment: "node",
           include: [`${tests}/**/ssr.test.ts`],
+          // Poodle's server builds import CSS, which Node cannot load unless
+          // Vite transforms them.
+          server: {
+            deps: {
+              inline: ["@inflatable-cookie/poodle-core", "@inflatable-cookie/poodle-svelte"],
+            },
+          },
         },
       },
     ],

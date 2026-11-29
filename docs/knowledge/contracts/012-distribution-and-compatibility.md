@@ -2,7 +2,7 @@
 
 Status: active compiled boundary
 Owner: Tom
-Updated: 2026-10-07
+Updated: 2026-11-29
 Architecture: `../architecture/package-topology.md`
 
 ## Boundary
@@ -25,6 +25,11 @@ policy remain consumer-owned.
   range to meet Poodle, not the reverse: prefer newer releases and never ask
   Poodle to lower its floor. `0.2.2` and earlier declare `>=5.38.6 <=5.56.8`,
   which meets Poodle only at `5.56.8`.
+- Tauri API peer range: `longhorn-tauri` declares `@tauri-apps/api` `^2.13.0`
+  from the release after `0.6.0`, matching the Tauri 2.13 line (floor raised
+  2026-11-29).
+- Longhorn's own TypeScript checks run on TypeScript 6.x. TypeScript 7 waits
+  until `svelte-check` supports it.
 - From `0.3.0`, `longhorn-poodle-svelte` declares Poodle (`poodle-core`,
   `poodle-svelte`) as optional peers with a range within one Poodle minor
   line, currently `>=0.5.0 <0.6` (floor raised 2026-11-28). Below 1.0 a
