@@ -580,9 +580,9 @@ for one bounded sink write. The receipt keeps per-window failures even when
 that write succeeds. See [contract 009](009-display-identity-coordinates-and-window-planning.md).
 
 Most of the GPUI adapter's behavioural evidence comes from an in-memory host
-implementing exactly `gpui::PlatformWindow`'s surface. That the surface is the
-real one is proved by `prototypes/gpui-windowing`, which now binds the seam to
-`gpui-unofficial` 1.22.0.
+implementing exactly `gpui::PlatformWindow`'s surface. The
+`prototypes/gpui-windowing` crate binds the seam to the
+[current GPUI release](012-distribution-and-compatibility.md#current-poodle-checkpoint).
 
 One real GPUI window has been opened by Longhorn, placed from a shared plan,
 observed, maximized and closed — the smoke binary in that prototype. It found

@@ -133,6 +133,31 @@ fn a_tampered_artifact_never_becomes_a_verified_one() {
     );
 }
 
+#[test]
+fn a_retained_minisign_signature_still_binds_the_bytes_and_trusted_comment() {
+    // The prehashed vector from minisign-verify 0.2.5's verify_prehashed test.
+    let key = ArtifactKey::from_base64("RWQf6LRCGA9i53mlYecO4IzT51TGPpvWucNSCh1CBM0QTaLn73Y7GFO3")
+        .expect("fixture key");
+    let signature = "untrusted comment: signature from minisign secret key
+RUQf6LRCGA9i559r3g7V1qNyJDApGip8MfqcadIgT9CuhV3EMhHoN1mGTkUidF/z7SrlQgXdy8ofjb7bNJJylDOocrCo8KLzZwo=
+trusted comment: timestamp:1556193335\tfile:test
+y/rUw2y8/hOUYjZU71eHp/Wo1KZ40fGy2VJEDl34XMJM+TX48Ss/17u3IvIfbVR1FkZZSNCisQbuQY+bHwhEBg==";
+    let version = Version::new(1, 3, 0);
+    let verified =
+        verify_artifact(&key, &version, b"test".to_vec(), signature).expect("fixture verifies");
+    assert_eq!(verified.bytes(), b"test");
+
+    assert_eq!(
+        verify_artifact(&key, &version, b"tent".to_vec(), signature),
+        Err(InstallFailure::SignatureRejected)
+    );
+    let changed_comment = signature.replace("timestamp:1556193335", "timestamp:1556193336");
+    assert_eq!(
+        verify_artifact(&key, &version, b"test".to_vec(), &changed_comment),
+        Err(InstallFailure::SignatureRejected)
+    );
+}
+
 /// A signature from a different keypair, which is the other half of the same
 /// claim: right shape, wrong signer.
 #[test]

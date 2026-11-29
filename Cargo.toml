@@ -107,9 +107,10 @@ cap-std = "4.0.2"
 # version tracks what cap-std already resolves in the lock.
 rustix = { version = "1.1.4", features = ["fs"] }
 ed25519-dalek = { version = "3.0.0", default-features = false }
-flate2 = "1.1.9"
+# Retain gzip read progress across source I/O errors during archive extraction.
+flate2 = "1.1.11"
 fs4 = { version = "1.1.0", default-features = false, features = ["sync"] }
-getrandom = "0.3.4"
+getrandom = "0.4.3"
 hex = "0.4.3"
 http-body-util = "0.1.3"
 longhorn-agent-control = { path = "crates/longhorn-agent-control", version = "0.6.0" }
@@ -171,35 +172,24 @@ objc2-app-kit = "0.3.2"
 objc2-foundation = "0.3.2"
 objc2-web-kit = { version = "0.3.2", features = ["WKSnapshotConfiguration", "WKWebView", "block2"] }
 proptest = { version = "1.11.0", default-features = false, features = ["std"] }
-minisign = "0.9.1"
-minisign-verify = "0.2.5"
+minisign = "0.10.0"
+minisign-verify = "0.3.0"
 # No TLS back end in this declaration. The g02.044 stdio carrier speaks to the
 # contract 022 server on loopback only, and its client refuses any other
 # endpoint in code (`run_carrier`). That code guard does not depend on this
 # feature set: a crate that enables reqwest's TLS back end (longhorn-tool-provision
 # does, with rustls) still unifies it into the carrier's build.
-reqwest = { version = "0.13.2", default-features = false }
-# The line the Card 227 spike proved on the wire: `legacy_session_mode:
-# false` mints no session ids, and 2026-07-28 is supported but not the
-# negotiated default (see the Card 229 closeout).
-rmcp = { version = "3.1.3", features = ["transport-streamable-http-server"] }
-# Caret range: g02.007 moved rusqlite here under frozen evidence -- the
-# native-snapshot, grouped-restore, WAL, and storage-transition suites.
-# `bundled` means a version move swaps the embedded SQLite engine.
-# Longhorn's Cargo.lock is the tested set; every dependency refresh
-# reruns those suites. rusqlite is a dev-dependency of longhorn-config only,
-# so the bundled engine serves the test suites and ships in no Longhorn
-# runtime code. 0.6.0 raises the requirement from 0.40.2 to 0.41.0, the
-# lowest 0.41 release on libsqlite3-sys 0.39 (RUSTSEC-2026-0459, SQLite
-# CVE-2026-119375; 0.40.x pins ^0.38). Tom ruled on 2026-11-23 (decision
-# 28232532) to take this as a Breaking change. The compatibility promise is
-# now a rusqlite 0.41.x range: a consumer that depends on rusqlite itself
-# must take 0.41.x too, since libsqlite3-sys declares `links = "sqlite3"` and
-# cargo resolves one copy per graph. The 0.3.0 sweep took 0.40.2 through
-# those suites green (2026-09-27); the 0.41.0 move reran them.
-rusqlite = { version = "0.41.0", features = ["backup", "bundled"] }
-# Pinned to rmcp 3.1.3's own schemars line: the derive must macro-match the
-# version rmcp's tool macros generate code against.
+# Preserve timeout classification through body decoding and select proxy auth
+# for the correct proxy.
+reqwest = { version = "0.13.5", default-features = false }
+# The stateless 2026-07-28 transport needs 3.12 for HTTP 400 on malformed
+# request bodies and for omitting cache hints to legacy peers.
+rmcp = { version = "3.12.0", features = ["transport-streamable-http-server"] }
+# longhorn-config uses the bundled engine in its backup, WAL and restore tests.
+# The 0.43 line moves to libsqlite3-sys 0.40. A workspace resolving those tests
+# must use a compatible SQLite dependency because Cargo allows one sqlite3 link.
+rusqlite = { version = "0.43.0", features = ["backup", "bundled"] }
+# Match the schemars line rmcp's tool macros generate code against.
 schemars = "1.0"
 semver = { version = "1.0.28", features = ["serde"] }
 serde = { version = "1.0.229", features = ["derive"] }
@@ -212,8 +202,9 @@ sha2 = "0.11.0"
 toml = { version = "1.1", default-features = false, features = ["parse"] }
 # Process liveness only (`system` feature): discovery files go stale by dead
 # pid, and std has no safe cross-platform liveness probe.
-sysinfo = { version = "0.39.6", default-features = false, features = ["system"] }
-tar = "0.4.44"
+sysinfo = { version = "0.40.4", default-features = false, features = ["system"] }
+# Honor PAX headers across intermediary entries when reading release archives.
+tar = "0.4.46"
 tempfile = "3.27.0"
 # Staging folder names: a v7 UUID gives the date-ordered unique suffix that a
 # same-parent clone staging path needs. Already resolved in this lockfile
@@ -221,11 +212,10 @@ tempfile = "3.27.0"
 uuid = { version = "1.26.1", features = ["v7"] }
 tokio = { version = "1.45.1", features = ["io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }
 tower = { version = "0.5.2", features = ["util"] }
-tauri = { version = "2.10.3", default-features = false }
-# Not an exact pin: the newest tauri-build published. Tauri does not version
-# tauri-build in lockstep with tauri; the 0.3.0 sweep resolved tauri 2.12.0
-# with tauri-build/codegen 2.7.0, which upstream itself ships together.
-tauri-build = { version = "2.6.3", default-features = false, features = ["config-json"] }
+# The macOS child-view adapter uses WebviewBuilder::profile_identifier.
+tauri = { version = "2.13.0", default-features = false }
+# Use the schema generator shipped with Tauri 2.13.
+tauri-build = { version = "2.8.0", default-features = false, features = ["config-json"] }
 # Exact pin: the bindings generator reads `ts-rs` output by shape (quoted tag
 # keys, union arms, field separators) and 12 moved `decl()` onto a `Config`
 # argument -- see `generation::config`. A version move is a generator-hardening
@@ -236,7 +226,7 @@ ts-rs = { version = "=12.0.1", default-features = false, features = ["no-serde-w
 # are compared byte-for-byte. Longhorn's Cargo.lock is the tested set;
 # every dependency refresh reruns those suites. Consumers taking Longhorn
 # by git tag can resolve a compatible zip 9.x.
-zip = { version = "9.0.5", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+zip = { version = "9.8.2", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [workspace.lints.rust]
 missing_docs = "deny"
