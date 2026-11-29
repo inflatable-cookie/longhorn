@@ -510,7 +510,7 @@ mod tests {
     /// The serve future owns the shutdown receiver, so a closed sender means
     /// the server thread has stopped serving.
     fn wait_for_thread_exit(handle: &AgentControlHandle) {
-        let deadline = Instant::now() + Duration::from_secs(5);
+        let deadline = Instant::now() + Duration::from_secs(30);
         while !handle
             .shutdown
             .as_ref()

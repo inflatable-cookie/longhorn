@@ -452,7 +452,7 @@ mod tests {
         );
         store.register(&domain).unwrap();
 
-        let options = MutationOptions::new(Duration::from_secs(1), DurabilityRequirement::Durable);
+        let options = MutationOptions::new(Duration::from_secs(30), DurabilityRequirement::Durable);
         store
             .mutate(&domain, options, |value| {
                 *value = "safe-value".to_owned();

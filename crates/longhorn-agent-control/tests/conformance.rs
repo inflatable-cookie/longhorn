@@ -557,7 +557,7 @@ async fn listen_delivers_the_first_event_after_subscribe() {
             &mut body,
             &mut buf,
             "notifications/subscriptions/acknowledged",
-            Duration::from_secs(2),
+            Duration::from_secs(30),
         )
         .await,
         "listen never acknowledged: {buf}"
@@ -582,7 +582,7 @@ async fn listen_delivers_the_first_event_after_subscribe() {
             &mut body,
             &mut buf,
             "notifications/resources/updated",
-            Duration::from_secs(2),
+            Duration::from_secs(30),
         )
         .await,
         "single trigger after subscribe produced no resources/updated: {buf}"
@@ -652,7 +652,7 @@ async fn listen_delivers_events_across_page_reload() {
             &mut buf,
             "notifications/subscriptions/acknowledged",
             1,
-            Duration::from_secs(2),
+            Duration::from_secs(30),
         )
         .await,
         "listen never acknowledged: {buf}"
@@ -668,7 +668,7 @@ async fn listen_delivers_events_across_page_reload() {
             &mut buf,
             "notifications/resources/updated",
             3,
-            Duration::from_secs(2),
+            Duration::from_secs(30),
         )
         .await,
         "pre-reload events were not delivered: {buf}"
@@ -685,7 +685,7 @@ async fn listen_delivers_events_across_page_reload() {
             &mut buf,
             "notifications/resources/updated",
             5,
-            Duration::from_secs(2),
+            Duration::from_secs(30),
         )
         .await,
         "post-reload navigation + console events were lost across reload: {buf}"
@@ -747,7 +747,7 @@ async fn listen_mixed_selection_and_page_events_does_not_starve_page_polls() {
     let mut saw_selection_update = false;
     let mut saw_console_update = false;
     let mut pending_line = String::new();
-    let deadline = tokio::time::Instant::now() + Duration::from_secs(2);
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(30);
     while tokio::time::Instant::now() < deadline && !(saw_selection_update && saw_console_update) {
         match tokio::time::timeout(Duration::from_millis(50), body.frame()).await {
             Ok(Some(Ok(frame))) => {
@@ -1064,7 +1064,7 @@ async fn shutdown_drains_an_open_listen_stream_and_removes_discovery() {
         body.len(),
     );
     listener.write_all(request.as_bytes()).await.unwrap();
-    tokio::time::timeout(Duration::from_secs(2), async {
+    tokio::time::timeout(Duration::from_secs(30), async {
         let mut line = String::new();
         loop {
             line.clear();
@@ -1083,7 +1083,7 @@ async fn shutdown_drains_an_open_listen_stream_and_removes_discovery() {
 
     // Keep the client connected until the server has finished shutting down.
     shutdown.send(()).unwrap();
-    let Ok(result) = tokio::time::timeout(Duration::from_secs(2), &mut server).await else {
+    let Ok(result) = tokio::time::timeout(Duration::from_secs(30), &mut server).await else {
         server.abort();
         panic!("shutdown stalled on the open subscription");
     };

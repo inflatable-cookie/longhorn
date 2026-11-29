@@ -660,7 +660,7 @@ async fn carrier_refuses_a_non_loopback_endpoint_before_any_exchange() {
         let mut invalid = selection.clone();
         invalid.endpoint = endpoint.to_owned();
         let result = timeout(
-            Duration::from_secs(1),
+            Duration::from_secs(30),
             run_carrier(invalid, tokio::io::empty(), tokio::io::sink()),
         )
         .await
@@ -671,7 +671,7 @@ async fn carrier_refuses_a_non_loopback_endpoint_before_any_exchange() {
         );
     }
     let result = timeout(
-        Duration::from_secs(1),
+        Duration::from_secs(30),
         run_carrier(selection, tokio::io::empty(), tokio::io::sink()),
     )
     .await

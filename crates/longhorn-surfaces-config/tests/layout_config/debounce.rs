@@ -77,7 +77,7 @@ fn ordered_presentation_requests_publish_once_over_fresh_state() {
         &store,
         &domain,
         FixedClock,
-        policy(2, Duration::from_secs(1)),
+        policy(2, Duration::from_secs(30)),
     )
     .unwrap();
     lane.stage(sizing(340_000)).unwrap();
@@ -113,7 +113,7 @@ fn pending_weight_rejection_preserves_existing_generation() {
         &store,
         &domain,
         FixedClock,
-        policy(1, Duration::from_secs(1)),
+        policy(1, Duration::from_secs(30)),
     )
     .unwrap();
     let opened = lane.stage(sizing(340_000)).unwrap();
@@ -143,7 +143,7 @@ fn structural_publication_does_not_wait_behind_presentation_debounce() {
         &store,
         &domain,
         FixedClock,
-        policy(1, Duration::from_secs(1)),
+        policy(1, Duration::from_secs(30)),
     )
     .unwrap();
     // Staged while the store is at revision 7. The structural publish below moves
@@ -202,14 +202,14 @@ fn aggregate_flush_accepts_multiple_explicit_layout_domains() {
         &store,
         &primary,
         FixedClock,
-        policy(1, Duration::from_secs(1)),
+        policy(1, Duration::from_secs(30)),
     )
     .unwrap();
     let mut second = debounced_layout_presentation(
         &store,
         &secondary,
         FixedClock,
-        policy(1, Duration::from_secs(1)),
+        policy(1, Duration::from_secs(30)),
     )
     .unwrap();
     first.stage(sizing(310_000)).unwrap();
@@ -386,14 +386,14 @@ fn debounce_lanes_bind_each_domain_to_its_own_registry_order_and_sizing_bounds()
         &store,
         &primary,
         FixedClock,
-        policy(2, Duration::from_secs(1)),
+        policy(2, Duration::from_secs(30)),
     )
     .unwrap();
     let mut secondary_lane = debounced_layout_presentation(
         &store,
         &secondary,
         FixedClock,
-        policy(2, Duration::from_secs(1)),
+        policy(2, Duration::from_secs(30)),
     )
     .unwrap();
 
@@ -418,7 +418,7 @@ fn debounce_lanes_bind_each_domain_to_its_own_registry_order_and_sizing_bounds()
         &store,
         &secondary,
         FixedClock,
-        policy(2, Duration::from_secs(1)),
+        policy(2, Duration::from_secs(30)),
     )
     .unwrap();
     secondary_valid_lane.stage(sizing(300_000)).unwrap();

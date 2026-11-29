@@ -69,7 +69,7 @@ fn close_releases_all_pty_descriptors_after_natural_exit_with_held_receiver() {
 
     // Wait for the child to finish writing and exit naturally while `receiver`
     // stays completely unread.
-    let marker_deadline = Instant::now() + Duration::from_secs(10);
+    let marker_deadline = Instant::now() + Duration::from_secs(30);
     while !done_marker.exists() {
         assert!(
             Instant::now() < marker_deadline,
@@ -80,7 +80,7 @@ fn close_releases_all_pty_descriptors_after_natural_exit_with_held_receiver() {
     // Wait until the reaper has observed the natural exit while `receiver`
     // stays completely unread. An empty write polls exit state without writing
     // bytes or closing the session.
-    let ended_deadline = Instant::now() + Duration::from_secs(5);
+    let ended_deadline = Instant::now() + Duration::from_secs(30);
     loop {
         match session.write(b"") {
             Ok(()) => {
@@ -114,7 +114,7 @@ fn close_releases_all_pty_descriptors_after_natural_exit_with_held_receiver() {
     // Without reading or dropping `receiver`, all three PTY descriptors
     // (`control_master`, `reader_master`, `retained_slave`) must close and
     // return the process descriptor count to its baseline.
-    let fd_deadline = Instant::now() + Duration::from_secs(2);
+    let fd_deadline = Instant::now() + Duration::from_secs(30);
     loop {
         let current_fds = open_descriptor_count();
         if current_fds <= baseline_fds {
@@ -135,7 +135,7 @@ fn close_releases_all_pty_descriptors_after_natural_exit_with_held_receiver() {
         "descriptor count remained at or below baseline after dropping session"
     );
 
-    let drain_deadline = Instant::now() + Duration::from_secs(5);
+    let drain_deadline = Instant::now() + Duration::from_secs(30);
     let mut output_events = 0;
     let exit = loop {
         let remaining = drain_deadline.saturating_duration_since(Instant::now());

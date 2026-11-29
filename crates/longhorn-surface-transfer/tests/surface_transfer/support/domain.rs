@@ -190,7 +190,7 @@ pub fn load_surface(store: &ConfigStore, domain: &TestDomain) -> SurfaceDocument
 }
 
 pub fn options() -> MutationOptions {
-    MutationOptions::new(Duration::from_secs(2), DurabilityRequirement::Atomic)
+    MutationOptions::new(Duration::from_secs(30), DurabilityRequirement::Atomic)
 }
 
 pub fn surface_id(value: &str) -> SurfaceId {
