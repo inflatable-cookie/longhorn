@@ -131,7 +131,7 @@ terms as the macOS path.
   legitimate update; a false "self-managed" corrupts a package database.
   Neither is acceptable, and only one of them is the status quo.
 - Homebrew formula executables in `/Cellar/` are externally managed, including
-  resolved symlinks. Their upgrade command is `brew upgrade <package>`; casks
+  resolved symlinks; other executable symlinks retain their observed path. Their upgrade command is `brew upgrade <package>`; casks
   use `brew upgrade --cask <package>`.
 - Flatpak, Snap, and AppImage observations require the executable to be inside
   the package's tree. Inherited runtime variables alone do not identify the

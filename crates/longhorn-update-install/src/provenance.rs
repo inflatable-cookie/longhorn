@@ -19,7 +19,9 @@ use longhorn_update::{InstallLocation, InstallManager, InstallProvenance, classi
 pub fn observe_install(executable: &Path) -> InstallLocation {
     let resolved = executable
         .canonicalize()
-        .unwrap_or_else(|_| executable.to_path_buf());
+        .ok()
+        .filter(|path| path.to_string_lossy().contains("/Cellar/"))
+        .unwrap_or_else(|| executable.to_path_buf());
     let mut location = InstallLocation::unknown().with_executable_path(resolved.to_string_lossy());
 
     if let Some((manager, id)) = sandbox_identity(executable, |name| env::var(name).ok()) {
@@ -211,6 +213,18 @@ mod tests {
             detect_provenance(&link).manager(),
             Some(InstallManager::HomebrewFormula)
         );
+    }
+
+    #[test]
+    fn a_non_formula_link_keeps_its_observed_location() {
+        let root = tempfile::tempdir().unwrap();
+        let target_dir = root.path().join(".local/bin");
+        fs::create_dir_all(&target_dir).unwrap();
+        fs::write(target_dir.join("app"), b"binary").unwrap();
+        let link = root.path().join("app");
+        std::os::unix::fs::symlink(target_dir.join("app"), &link).unwrap();
+
+        assert_eq!(detect_provenance(&link), InstallProvenance::Undetermined);
     }
 
     #[test]

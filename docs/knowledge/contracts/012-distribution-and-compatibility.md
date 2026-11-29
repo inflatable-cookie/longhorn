@@ -165,7 +165,7 @@ consumer does.
   `@inflatable-cookie/poodle-svelte@0.5.0`, from the public registry. Longhorn's dev and proof installs pin one
   release, while the checkout declares the `>=0.5.0 <0.6` peer range
   (floor raised 2026-11-28, Workspace And Versions above).
-- Rust: git tag `v0.5.0` at `70bf2e050ad8eb2f179fbcf69ee26aeee6a637d7`. One
+- Rust: git tag `v0.5.0` at `78a5059d5e4a6a5abe02523d20aba194c9a355a1`. One
   tag for `poodle-specs` and for every direct prototype Poodle crate --
   two sources for one crate are two incompatible types.
 - GPUI resolves as `gpui-unofficial =1.22.0` on both sides of the prototype
