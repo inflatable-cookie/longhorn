@@ -1,1 +1,0 @@
-`TokenError::EntropyUnavailable` and `BeginSelectionError::EntropyUnavailable` now carry `getrandom::Error` from 0.4. Update any direct construction or error downcast to use getrandom 0.4. Matches using `EntropyUnavailable(_)` still work.

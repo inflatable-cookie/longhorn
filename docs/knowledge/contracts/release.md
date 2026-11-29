@@ -147,6 +147,25 @@ publication evidence. Getting Started follows the latest version with a
 `Publication evidence` entry. A version heading added during preparation
 records a candidate.
 
+## 0.7.0 release
+
+Tom chose 0.7.0 for the level-up release (T3 planning thread, 2026-11-24):
+"Let's go for 0.7.0 then. Let's make sure it's really tight, all level-up
+rounds are complete and it's a really solid release".
+
+The gate evidence behind that choice:
+
+- The round 7 re-rate (#221, level-up v55, at `a70ddae8`) put every part at 8
+  or above.
+- The planner's full `effigy qa` on `main` at `f630265e` passed, 32 of 32
+  steps, with `proof:artifacts` at 14 of 14. `release:floor` (MSRV 1.97.1) and
+  `check:prototypes` passed on the same Rust tree.
+
+This PR is preparation only. It folds the round fragments into the `0.7.0`
+changelog entry, with a `Breaking` group under `Changed` that lists each public
+break and its migration. Tagging, dispatching `release.yml` and publishing need
+the planner's dry run, which passes after this PR merges; the planner then tags.
+
 ## Publishing credentials
 
 No `NPM_TOKEN`. npmjs.com accepts publishes for each package only from this
