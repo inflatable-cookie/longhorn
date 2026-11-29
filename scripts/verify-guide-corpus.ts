@@ -4,43 +4,28 @@ import { access, readdir, readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 
 const repoRoot = resolve(import.meta.dir, "..");
-const guidePaths = (await readdir(join(repoRoot, "docs/guides"), { withFileTypes: true }))
-  .filter((entry) => entry.isFile() && entry.name.endsWith(".md"))
-  .map((entry) => `docs/guides/${entry.name}`)
-  .sort();
-const checkedPaths = [
-  ...guidePaths,
-  "docs/reference/README.md",
-  "docs/reference/api-surface.md",
-  "docs/README.md",
-  "README.md",
-  "examples/greenfield-compositions/README.md",
-];
 
 async function main(): Promise<void> {
   await run(["bun", "scripts/generate-api-reference.ts"], repoRoot);
+  const guideDirectory = join(repoRoot, "docs/guides");
+  const changelog = await readFile(join(repoRoot, "CHANGELOG.md"), "utf8");
+  const guidePaths = await verifyGuideDirectoryCargoPins(guideDirectory, changelog);
+  const checkedPaths = [
+    ...guidePaths.map((path) => `docs/guides/${path}`),
+    "docs/reference/README.md",
+    "docs/reference/api-surface.md",
+    "docs/README.md",
+    "README.md",
+    "examples/greenfield-compositions/README.md",
+  ];
   const documents = new Map<string, string>();
   for (const path of checkedPaths) {
     documents.set(path, await readFile(join(repoRoot, path), "utf8"));
   }
   await verifyLocalLinks(documents);
 
-  const workspaceManifest = requireRecord(
-    Bun.TOML.parse(await readFile(join(repoRoot, "Cargo.toml"), "utf8")),
-    "workspace Cargo manifest",
-  );
-  const workspace = requireRecord(workspaceManifest.workspace, "workspace");
-  const workspacePackage = requireRecord(workspace.package, "workspace.package");
-  const version = requireValue(workspacePackage.version, "workspace.package.version");
-  if (typeof version !== "string") {
-    throw new Error("workspace.package.version must be a string");
-  }
-  for (const path of guidePaths) {
-    verifyCargoGitTags(path, requireValue(documents.get(path), `document ${path}`), version);
-  }
-
   const guides = guidePaths
-    .map((path) => requireValue(documents.get(path), "documents.get(path)"))
+    .map((path) => requireValue(documents.get(`docs/guides/${path}`), "guide document"))
     .join("\n");
   requireAll(guides, [
     "canonical application id",
@@ -239,23 +224,61 @@ export function verifyGettingStarted(content: string): void {
 export function verifyCargoGitTags(path: string, content: string, version: string): void {
   for (const block of codeBlocks(content, "toml")) {
     const manifest = requireRecord(Bun.TOML.parse(block), `${path} Cargo example`);
-    const dependencies = manifest.dependencies;
-    if (dependencies === undefined) {
+    verifyCargoDependencyTables(path, manifest, version);
+  }
+}
+
+export async function verifyGuideDirectoryCargoPins(
+  guidesDirectory: string,
+  changelog: string,
+): Promise<Array<string>> {
+  const version = latestPublishedVersion(changelog);
+  const guidePaths = (await readdir(guidesDirectory, { withFileTypes: true }))
+    .filter((entry) => entry.isFile() && entry.name.endsWith(".md"))
+    .map((entry) => entry.name)
+    .sort();
+  for (const path of guidePaths) {
+    verifyCargoGitTags(path, await readFile(join(guidesDirectory, path), "utf8"), version);
+  }
+  return guidePaths;
+}
+
+export function latestPublishedVersion(changelog: string): string {
+  const publishedRelease = changelog
+    .split(/^## /m)
+    .find((section) => /^- \*\*Publication evidence\.\*\*/m.test(section));
+  const version = /^\[(\d+\.\d+\.\d+)\]/.exec(publishedRelease ?? "")?.[1];
+  if (version === undefined) {
+    throw new Error("CHANGELOG.md has no release with Publication evidence");
+  }
+  return version;
+}
+
+function verifyCargoDependencyTables(
+  path: string,
+  table: Record<string, unknown>,
+  version: string,
+): void {
+  const dependencySections = new Set(["dependencies", "dev-dependencies", "build-dependencies"]);
+  for (const [name, value] of Object.entries(table)) {
+    if (dependencySections.has(name)) {
+      const dependencies = requireRecord(value, `${path} ${name}`);
+      for (const [dependency, spec] of Object.entries(dependencies)) {
+        if (!dependency.startsWith("longhorn-")) {
+          continue;
+        }
+        const source = requireRecord(spec, `${path} ${dependency} Git dependency`);
+        if (
+          source.git !== "ssh://git@github.com/inflatable-cookie/longhorn.git" ||
+          source.tag !== `v${version}`
+        ) {
+          throw new Error(`${path}: ${dependency} must use the Longhorn Git tag v${version}`);
+        }
+      }
       continue;
     }
-    for (const [name, spec] of Object.entries(
-      requireRecord(dependencies, `${path} dependencies`),
-    )) {
-      if (!name.startsWith("longhorn-")) {
-        continue;
-      }
-      const source = requireRecord(spec, `${name} Git dependency`);
-      if (
-        source.git !== "ssh://git@github.com/inflatable-cookie/longhorn.git" ||
-        source.tag !== `v${version}`
-      ) {
-        throw new Error(`${path}: ${name} must use the Longhorn Git tag v${version}`);
-      }
+    if (value !== null && typeof value === "object" && !Array.isArray(value)) {
+      verifyCargoDependencyTables(path, requireRecord(value, `${path} ${name}`), version);
     }
   }
 }

@@ -54,7 +54,7 @@ by the greenfield examples.
 | `verify-native-content-artifacts.ts` | native content, including the three Tauri examples |
 | `verify-poodle-preview.ts` | the Poodle projection renders under both backends |
 | `verify-greenfield-compositions.ts` | the greenfield compositions carry no donor vocabulary |
-| `verify-guide-corpus.ts` | every guide's local links, snippets and Cargo Git tags, plus the generated API inventory |
+| `verify-guide-corpus.ts` | every guide's local links, snippets and published Cargo Git tags, plus the generated API inventory |
 | `verify-documented-commands.ts` | every command the examples' READMEs name exists |
 | `verify-pack-typecheck.ts` | the packed adapter typechecks against a bare stage whose only Poodle source is the registry, at both the newest and the lowest release each framework peer range admits (Svelte and Poodle) |
 
