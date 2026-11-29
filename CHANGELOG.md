@@ -179,6 +179,8 @@ crates by git tag and the packages by version.
 - **Adoption guides.** The guides use published npm packages and matching Rust Git tags, and the guide check rejects unpublished package names and mismatched release pins.
 
 ### Security
+
+- **Dependency gate (`deny.toml`).** RUSTSEC-2026-0620 is ignored with its reason and removal condition. `age` 0.11.5 carries `curve25519-dalek` 4.1.3 through `x25519-dalek` 2.0.1 in `longhorn-config-age`. Longhorn is not exposed: x25519-dalek uses x-only multiplication, which the advisory says is unaffected, and Longhorn pins stable Rust, where the AVX-512 backend is unavailable. The removal condition is `age` on `curve25519-dalek` 5.1 or later. Accepted by Tom on 2026-11-29.
 - **Licence (`longhorn-licence`).** `ActivationRequest` no longer prints its body or header values under `Debug`. Its manual `Debug` output shows the URL, the body length and the header names, so `{:?}` on a request or on `Activation::Exchange` cannot carry a licence key or account token.
 - **Licence (`longhorn-licence`, `@inflatable-cookie/longhorn`).** Licence keys, credentials, OAuth callback state and authorization codes are redacted from `Debug` output.
 
