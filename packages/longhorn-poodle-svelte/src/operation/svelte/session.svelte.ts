@@ -69,7 +69,7 @@ export class OperationSession {
   }
 
   observe(observer: () => void): () => void {
-    return this.#controller.observe(observer);
+    return this.#projection.observe(observer);
   }
 
   async dispose(): Promise<void> {

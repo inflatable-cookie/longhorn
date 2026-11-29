@@ -1,5 +1,5 @@
 import { fireEvent, render, waitFor, within } from "@testing-library/svelte";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import HistoryPanelHarness from "./HistoryPanelHarness.svelte";
 import { createMountedSession } from "./support.ts";
@@ -13,7 +13,11 @@ describe("history Svelte and public Poodle adapters", () => {
     expect(Object.isFrozen(session.entries)).toBe(true);
     expect(session.filter).toBe("");
 
+    const observer = vi.fn();
+    const unobserve = session.observe(observer);
     session.setFilter("rename");
+    expect(observer).toHaveBeenCalled();
+    unobserve();
     expect(session.filter).toBe("rename");
     expect(session.entries.map(({ entryId }) => entryId)).toEqual(["entry:future"]);
     await session.dispose();

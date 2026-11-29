@@ -80,7 +80,7 @@ export class NotificationSession {
     await this.#projection.dispose();
   }
   observe(observer: () => void): () => void {
-    return this.#controller.observe(observer);
+    return this.#projection.observe(observer);
   }
   select(notificationId: NotificationId | undefined): void {
     this.#controller.select(notificationId);

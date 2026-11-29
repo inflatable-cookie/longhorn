@@ -74,11 +74,16 @@ describe("operation Svelte and public Poodle adapters", () => {
           expect(session.status).toEqual({ kind: "failed", error: refreshError }),
         );
 
+        const observedStatuses: Array<typeof session.status> = [];
+        const unobserve = session.observe(() => observedStatuses.push(session.status));
         await expect(session.retry()).rejects.toBe(teardownError);
+        expect(observedStatuses).toContainEqual({ kind: "failed", error: teardownError });
         expect(session.status).toEqual({ kind: "failed", error: teardownError });
         expect(port.listeners.size).toBe(0);
 
         await session[recover]();
+        expect(observedStatuses.some((status) => status.kind === "loading")).toBe(true);
+        unobserve();
         expect(session.status.kind).toBe("ready");
         expect(session.snapshot?.catalogueRevision).toBe(port.snapshotValue.catalogueRevision);
         expect(port.listeners.size).toBe(1);

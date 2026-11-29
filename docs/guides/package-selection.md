@@ -113,9 +113,10 @@ Create Svelte sessions per window or mounted host. Listener registration comes
 before the first snapshot. Loading, unsupported, reconnecting, and failed
 states stay visible. Stop releases listeners, timers, leases, and optimistic
 projection. Renderer state never becomes durable fallback truth. Legacy Svelte
-`$:` statements do not track rune-backed session fields; use a session’s
-`observe()` or a `toStore` adapter to follow them. Controllers with checked
-snapshot subscriptions expose `restart()` for explicit recovery after failure.
+`$:` statements do not track rune-backed session fields; use `observe()` on
+sessions that expose it, or a `toStore` adapter to follow rune-backed fields.
+Controllers with checked snapshot subscriptions expose `restart()` for explicit
+recovery after failure.
 
 ## Package-choice Checklist
 

@@ -163,9 +163,10 @@
     }
     if (!query) {
       const restore = beforeSearch;
+      const hadAttempt = lastSearchAttempt !== undefined;
       beforeSearch = undefined;
       lastSearchAttempt = undefined;
-      if (restore && restore.pageId !== pageId) {
+      if (restore && (restore.pageId !== pageId || hadAttempt)) {
         untrack(() => runAction(() => current.navigate({ pageId: restore.pageId })));
       }
       return;
