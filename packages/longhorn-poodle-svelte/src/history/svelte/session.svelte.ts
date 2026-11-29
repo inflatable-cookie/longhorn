@@ -78,6 +78,10 @@ export class HistorySession {
     return this.#controller.refresh();
   }
 
+  observe(observer: () => void): () => void {
+    return this.#controller.observe(observer);
+  }
+
   async dispose(): Promise<void> {
     await this.#projection.dispose();
   }

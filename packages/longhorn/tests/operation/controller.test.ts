@@ -71,6 +71,50 @@ class ControllerPort implements OperationPort {
 }
 
 describe("operation controller", () => {
+  for (const phase of ["registration", "snapshot", "validation", "event"] as const) {
+    test(`restarts after a ${phase} failure`, async () => {
+      const port = new ControllerPort();
+      const listen = port.listen.bind(port);
+      const snapshot = port.snapshot.bind(port);
+      if (phase === "registration") {
+        let first = true;
+        port.listen = (listener) => {
+          if (first) {
+            first = false;
+            throw new Error("registration");
+          }
+          return listen(listener);
+        };
+      } else if (phase === "snapshot" || phase === "validation") {
+        let first = true;
+        port.snapshot = async (query) => {
+          if (first) {
+            first = false;
+            if (phase === "snapshot") {
+              throw new Error("snapshot");
+            }
+            return null;
+          }
+          return snapshot(query);
+        };
+      }
+      const controller = new OperationController({ port });
+      await controller.start();
+      if (phase === "event") {
+        for (const listener of port.listeners) {
+          listener(null);
+        }
+      }
+      expect(controller.status.kind).toBe("failed");
+      await controller.restart();
+      expect(controller.status.kind).toBe("ready");
+      expect(controller.snapshot).toEqual(port.snapshotValue);
+      expect(port.listeners.size).toBe(1);
+      await controller.stop();
+      expect(port.listeners.size).toBe(0);
+    });
+  }
+
   test("keeps cancellation pending by request and ignores a stale result", async () => {
     const port = new ControllerPort();
     const controller = new OperationController({ port });

@@ -19,6 +19,19 @@ import {
 } from "./support.ts";
 
 describe("operation Svelte and public Poodle adapters", () => {
+  it("observes session changes until unsubscribed", async () => {
+    const { session } = createMountedSession();
+    await session.start();
+    const observer = vi.fn();
+    const unobserve = session.observe(observer);
+    session.select("operation:scan");
+    expect(observer).toHaveBeenCalledTimes(1);
+    unobserve();
+    session.select(undefined);
+    expect(observer).toHaveBeenCalledTimes(1);
+    await session.stop();
+  });
+
   it("retries a failed operation subscription through the panel", async () => {
     const { port, session } = createMountedSession();
     const read = vi

@@ -68,6 +68,10 @@ export class OperationSession {
     return status.kind === "failed" ? this.#projection.retry(status.error) : this.start();
   }
 
+  observe(observer: () => void): () => void {
+    return this.#controller.observe(observer);
+  }
+
   async dispose(): Promise<void> {
     await this.#projection.dispose();
   }

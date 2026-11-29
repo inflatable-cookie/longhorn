@@ -217,3 +217,8 @@ settings wrapper.
 - modal, window, and panel hosts share one registry/session contract
 - mounted teardown leaves no listener or pending session work
 - visual implementation uses public Poodle components
+
+The settings shell filters the navigation during search. When the active page
+is filtered out, it requests the first matching page; clearing search requests
+the page active before search. With no matches, it keeps the current page.
+Navigation still observes the unsaved-changes guard.

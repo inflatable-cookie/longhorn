@@ -4,6 +4,7 @@ interface ObservableController {
   observe(listener: () => void): () => void;
   start(): Promise<void>;
   stop(): Promise<void>;
+  restart?(): Promise<void>;
 }
 
 export class SessionProjection<Projection> {
@@ -53,7 +54,10 @@ export class SessionProjection<Projection> {
         }
       }
     });
-    const start = this.start();
+    const start = this.#lifetime.start(() => {
+      this.#retryFailure = undefined;
+      return this.#controller.restart?.() ?? this.#controller.start();
+    }, true);
     const generation = this.#lifetime.generation;
     try {
       await Promise.all([teardown, start]);

@@ -10,7 +10,7 @@
     SettingsRecoveryCode,
     SettingsRejectionCode,
   } from "@inflatable-cookie/longhorn/settings/protocol";
-  import { tick } from "svelte";
+  import { tick, untrack } from "svelte";
 
   import { errorMessage, reportFailure } from "../../failures.ts";
   import { useSettingsSession } from "../svelte.ts";
@@ -83,13 +83,12 @@
   );
 
   /**
-   * Search narrows the nav rail; it does not replace the page.
+   * Search narrows the nav rail and selects a matching page when needed.
    *
    * Poodle's shell used to render a separate results list over the page
    * region. It duplicated the nav as a second list and hid the page you were
    * working on behind the list you had just navigated from, so it is gone.
-   * Narrowing keeps one list of destinations and leaves the page alone, which
-   * is also why the query survives a navigation.
+   * Narrowing keeps one list of destinations, and the query survives navigation.
    *
    * Anchor matches become their own entries rather than collapsing into their
    * page. Searching "Output" and landing on the Audio page with no idea which
@@ -152,6 +151,38 @@
     return { groups, routes };
   });
 
+  let beforeSearch: { session: SettingsSession; pageId: string } | undefined;
+  let lastSearchAttempt: string | undefined;
+  $effect(() => {
+    const query = searchQuery.trim();
+    const current = session;
+    const pageId = current.route?.pageId;
+    const groups = navigation.groups;
+    if (beforeSearch?.session !== current) {
+      beforeSearch = undefined;
+    }
+    if (!query) {
+      const restore = beforeSearch;
+      beforeSearch = undefined;
+      lastSearchAttempt = undefined;
+      if (restore && restore.pageId !== pageId) {
+        untrack(() => runAction(() => current.navigate({ pageId: restore.pageId })));
+      }
+      return;
+    }
+    if (!pageId) {
+      return;
+    }
+    beforeSearch ??= { session: current, pageId };
+    const first = groups[0]?.items[0]?.value;
+    const matches = groups.some((group) => group.items.some((item) => item.value === pageId));
+    const attempt = `${query}\u0000${pageId}\u0000${first ?? ""}`;
+    if (!matches && first && lastSearchAttempt !== attempt) {
+      lastSearchAttempt = attempt;
+      untrack(() => runAction(() => current.navigate({ pageId: first })));
+    }
+  });
+
   const currentPage = $derived(session.currentPage);
   const renderer = $derived(session.currentRenderer);
   const context = $derived(session.currentContext);
@@ -180,6 +211,10 @@
     const target = focusTarget;
     // An already committed route belongs to the previous shell or opening.
     if (!open || focusedRoute?.session !== current) {
+      focusedRoute = { session: current, revision };
+      return;
+    }
+    if (document.activeElement?.matches("input[type=search]")) {
       focusedRoute = { session: current, revision };
       return;
     }
