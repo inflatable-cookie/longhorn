@@ -1,3 +1,4 @@
+import { isOpaqueId } from "../core/identifiers.ts";
 import { checkWireFields, readWireRecord, wireVariantFields } from "../core/record.ts";
 import {
   HISTORY_TREE_VARIANT_FIELDS,
@@ -300,9 +301,8 @@ function string(value: unknown, path: string): asserts value is string {
   }
 }
 function id(value: unknown, path: string): void {
-  string(value, path);
-  if (value.length === 0) {
-    fail(path, "expected non-empty id");
+  if (!isOpaqueId(value)) {
+    fail(path, "expected bounded lowercase opaque id");
   }
 }
 function optionalId(value: unknown, path: string): void {

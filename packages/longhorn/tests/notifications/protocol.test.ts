@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
+import { OPAQUE_ID_RULE } from "../../src/core/generated/identifiers.ts";
+
 import {
   assertValidNotificationChangedEvent,
   assertValidNotificationMutationCommand,
@@ -19,6 +21,29 @@ describe("generated notification protocol", () => {
     fixture.changedEvents
       .filter((event) => event !== null)
       .forEach(assertValidNotificationChangedEvent);
+  });
+
+  test("applies the Rust identifier grammar to commands, nested fields, and events", () => {
+    const query = cloned(fixture.snapshotQuery);
+    query.requestId = "a".repeat(OPAQUE_ID_RULE.maximumBytes);
+    assertValidNotificationSnapshotQuery(query);
+    query.requestId += "a";
+    expect(() => assertValidNotificationSnapshotQuery(query)).toThrow(/requestId.*opaque id/);
+
+    const command = cloned(fixture.mutationCommands[0]!);
+    if (command.kind !== "add") {
+      throw new Error("expected an add command fixture");
+    }
+    command.draft.title = "An ordinary title!";
+    assertValidNotificationMutationCommand(command);
+    command.draft.causeId = "bad cause";
+    expect(() => assertValidNotificationMutationCommand(command)).toThrow(/causeId.*opaque id/);
+
+    const event = cloned(fixture.changedEvents.find((value) => value !== null)!);
+    event.affectedNotificationIds = ["notification/invalid"];
+    expect(() => assertValidNotificationChangedEvent(event)).toThrow(
+      /affectedNotificationIds\[0\].*opaque id/,
+    );
   });
 
   test("fails closed on future protocol, variants, and extra fields", () => {

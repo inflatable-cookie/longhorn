@@ -25,7 +25,7 @@ longhorn-storage-layout.workspace = true
 longhorn-surfaces.workspace = true
 longhorn-surfaces-config.workspace = true
 serde_json.workspace = true
-tauri = { workspace = true, features = ["test"] }
+tauri = { workspace = true, features = ["test", "unstable"] }
 tempfile.workspace = true
 
 [lints]

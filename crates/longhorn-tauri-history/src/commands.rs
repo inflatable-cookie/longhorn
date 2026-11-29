@@ -4,7 +4,7 @@ use longhorn_history::{
     HistoryChangedEvent, HistoryChangedKind, HistoryNavigationCommand, HistoryNavigationResult,
     HistoryPageCommand, HistoryPageSnapshot, HistoryProtocolVersion, HistorySnapshot,
 };
-use tauri::{AppHandle, Emitter, Runtime, State, WebviewWindow};
+use tauri::{AppHandle, Emitter, Runtime, State, Webview};
 
 use crate::{HistoryHandlerAssembly, HistoryHostAuthority, HistoryHostError};
 
@@ -26,7 +26,7 @@ impl TauriHistoryState {
 
 async fn run_blocking<R: Runtime, T: Send + 'static>(
     state: State<'_, TauriHistoryState>,
-    window: &WebviewWindow<R>,
+    webview: &Webview<R>,
     action: impl FnOnce(
         &HistoryHandlerAssembly<dyn HistoryHostAuthority>,
         &str,
@@ -35,7 +35,14 @@ async fn run_blocking<R: Runtime, T: Send + 'static>(
     + 'static,
 ) -> Result<T, HistoryHostError> {
     let assembly = Arc::clone(&state.assembly);
-    let label = window.label().to_owned();
+    let label = webview.label();
+    if webview.window().label() != label {
+        return Err(HistoryHostError::authority(
+            format!("webview {label} is not its window's UI webview"),
+            false,
+        ));
+    }
+    let label = label.to_owned();
     tauri::async_runtime::spawn_blocking(move || action(&assembly, &label))
         .await
         .map_err(|_| HistoryHostError::state_unavailable())?
@@ -44,20 +51,20 @@ async fn run_blocking<R: Runtime, T: Send + 'static>(
 /// Returns the caller-authorized payload-free history snapshot.
 #[tauri::command]
 pub async fn longhorn_history_snapshot<R: Runtime>(
-    window: WebviewWindow<R>,
+    webview: Webview<R>,
     state: State<'_, TauriHistoryState>,
 ) -> Result<HistorySnapshot, HistoryHostError> {
-    run_blocking(state, &window, |assembly, label| assembly.snapshot(label)).await
+    run_blocking(state, &webview, |assembly, label| assembly.snapshot(label)).await
 }
 
 /// Returns one caller-authorized bounded metadata page.
 #[tauri::command]
 pub async fn longhorn_history_page<R: Runtime>(
-    window: WebviewWindow<R>,
+    webview: Webview<R>,
     state: State<'_, TauriHistoryState>,
     command: HistoryPageCommand,
 ) -> Result<HistoryPageSnapshot, HistoryHostError> {
-    run_blocking(state, &window, move |assembly, label| {
+    run_blocking(state, &webview, move |assembly, label| {
         assembly.page(label, command)
     })
     .await
@@ -66,11 +73,11 @@ pub async fn longhorn_history_page<R: Runtime>(
 /// Applies and commits one caller-authorized checked navigation.
 #[tauri::command]
 pub async fn longhorn_history_navigate<R: Runtime>(
-    window: WebviewWindow<R>,
+    webview: Webview<R>,
     state: State<'_, TauriHistoryState>,
     command: HistoryNavigationCommand,
 ) -> Result<HistoryNavigationResult, HistoryHostError> {
-    let result = run_blocking(state, &window, move |assembly, label| {
+    let result = run_blocking(state, &webview, move |assembly, label| {
         assembly.navigate(label, command)
     })
     .await?;
@@ -78,7 +85,7 @@ pub async fn longhorn_history_navigate<R: Runtime>(
         // This event is an invalidation hint, not the durable outcome. Once the
         // authority commits navigation, publication failure must not disguise
         // the committed result as a retryable command failure.
-        if let Err(error) = window.emit(HISTORY_CHANGED_EVENT, event) {
+        if let Err(error) = webview.emit(HISTORY_CHANGED_EVENT, event) {
             longhorn_core::report_best_effort_failure("history.changed-emit", error);
         }
     }

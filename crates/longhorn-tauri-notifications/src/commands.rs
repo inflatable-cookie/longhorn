@@ -4,7 +4,7 @@ use longhorn_notifications::{
     NotificationChangedEvent, NotificationMutationCommand, NotificationMutationResult,
     NotificationSnapshotQuery, NotificationSnapshotResponse,
 };
-use tauri::{AppHandle, Emitter, Runtime, State, WebviewWindow};
+use tauri::{AppHandle, Emitter, Runtime, State, Webview};
 
 use crate::{NotificationHandlerAssembly, NotificationHostAuthority, NotificationHostError};
 
@@ -26,7 +26,7 @@ impl TauriNotificationState {
 
 async fn run_blocking<R: Runtime, T: Send + 'static>(
     state: State<'_, TauriNotificationState>,
-    window: &WebviewWindow<R>,
+    webview: &Webview<R>,
     action: impl FnOnce(
         &NotificationHandlerAssembly<dyn NotificationHostAuthority>,
         &str,
@@ -35,7 +35,14 @@ async fn run_blocking<R: Runtime, T: Send + 'static>(
     + 'static,
 ) -> Result<T, NotificationHostError> {
     let assembly = Arc::clone(&state.assembly);
-    let label = window.label().to_owned();
+    let label = webview.label();
+    if webview.window().label() != label {
+        return Err(NotificationHostError::authority(
+            format!("webview {label} is not its window's UI webview"),
+            false,
+        ));
+    }
+    let label = label.to_owned();
     tauri::async_runtime::spawn_blocking(move || action(&assembly, &label))
         .await
         .map_err(|_| NotificationHostError::authority_state_unavailable())?
@@ -44,11 +51,11 @@ async fn run_blocking<R: Runtime, T: Send + 'static>(
 /// Returns one caller-authorized notification snapshot page.
 #[tauri::command]
 pub async fn longhorn_notifications_snapshot<R: Runtime>(
-    window: WebviewWindow<R>,
+    webview: Webview<R>,
     state: State<'_, TauriNotificationState>,
     query: NotificationSnapshotQuery,
 ) -> Result<NotificationSnapshotResponse, NotificationHostError> {
-    run_blocking(state, &window, move |assembly, label| {
+    run_blocking(state, &webview, move |assembly, label| {
         assembly.snapshot(label, query)
     })
     .await
@@ -57,16 +64,16 @@ pub async fn longhorn_notifications_snapshot<R: Runtime>(
 /// Applies one caller-authorized notification mutation and broadcasts its commit hint.
 #[tauri::command]
 pub async fn longhorn_notifications_mutate<R: Runtime>(
-    window: WebviewWindow<R>,
+    webview: Webview<R>,
     state: State<'_, TauriNotificationState>,
     command: NotificationMutationCommand,
 ) -> Result<NotificationMutationResult, NotificationHostError> {
-    let result = run_blocking(state, &window, move |assembly, label| {
+    let result = run_blocking(state, &webview, move |assembly, label| {
         assembly.mutate(label, command)
     })
     .await?;
     if let Some(event) = notification_mutation_changed_event(&result)
-        && let Err(error) = window.emit(NOTIFICATION_CHANGED_EVENT, event)
+        && let Err(error) = webview.emit(NOTIFICATION_CHANGED_EVENT, event)
     {
         longhorn_core::report_best_effort_failure("notifications.changed-emit", error);
     }

@@ -6,7 +6,7 @@ use longhorn_settings::{
     SettingsRegistrySnapshot, SettingsResetCommand, SettingsScopeChangedEvent,
     SettingsScopeRevision,
 };
-use tauri::{AppHandle, Emitter, Runtime, State, WebviewWindow};
+use tauri::{AppHandle, Emitter, Runtime, State, Webview};
 
 use crate::{SettingsHandlerAssembly, SettingsHostAuthority, SettingsHostError};
 
@@ -30,7 +30,7 @@ impl TauriSettingsState {
 
 async fn run_blocking<R: Runtime, T: Send + 'static>(
     state: State<'_, TauriSettingsState>,
-    window: &WebviewWindow<R>,
+    webview: &Webview<R>,
     action: impl FnOnce(
         &SettingsHandlerAssembly<dyn SettingsHostAuthority>,
         &str,
@@ -39,7 +39,14 @@ async fn run_blocking<R: Runtime, T: Send + 'static>(
     + 'static,
 ) -> Result<T, SettingsHostError> {
     let assembly = Arc::clone(&state.assembly);
-    let label = window.label().to_owned();
+    let label = webview.label();
+    if webview.window().label() != label {
+        return Err(SettingsHostError::authority(
+            format!("webview {label} is not its window's UI webview"),
+            false,
+        ));
+    }
+    let label = label.to_owned();
     tauri::async_runtime::spawn_blocking(move || action(&assembly, &label))
         .await
         .map_err(|_| SettingsHostError::state_unavailable())?
@@ -48,20 +55,20 @@ async fn run_blocking<R: Runtime, T: Send + 'static>(
 /// Returns the caller-authorized sealed settings registry.
 #[tauri::command]
 pub async fn longhorn_settings_registry<R: Runtime>(
-    window: WebviewWindow<R>,
+    webview: Webview<R>,
     state: State<'_, TauriSettingsState>,
 ) -> Result<SettingsRegistrySnapshot, SettingsHostError> {
-    run_blocking(state, &window, |assembly, label| assembly.registry(label)).await
+    run_blocking(state, &webview, |assembly, label| assembly.registry(label)).await
 }
 
 /// Loads one checked settings scope.
 #[tauri::command]
 pub async fn longhorn_settings_load<R: Runtime>(
-    window: WebviewWindow<R>,
+    webview: Webview<R>,
     state: State<'_, TauriSettingsState>,
     command: SettingsLoadCommand,
 ) -> Result<SettingsLoadOutcome, SettingsHostError> {
-    run_blocking(state, &window, move |assembly, label| {
+    run_blocking(state, &webview, move |assembly, label| {
         assembly.load(label, command)
     })
     .await
@@ -70,17 +77,17 @@ pub async fn longhorn_settings_load<R: Runtime>(
 /// Applies one checked failure-atomic settings intent.
 #[tauri::command]
 pub async fn longhorn_settings_apply<R: Runtime>(
-    window: WebviewWindow<R>,
+    webview: Webview<R>,
     state: State<'_, TauriSettingsState>,
     command: SettingsApplyCommand,
 ) -> Result<SettingsMutationResult, SettingsHostError> {
-    let result = run_blocking(state, &window, move |assembly, label| {
+    let result = run_blocking(state, &webview, move |assembly, label| {
         assembly.apply(label, command)
     })
     .await?;
     // Events are non-durable hints. A failed hint must not erase a durable
     // mutation receipt returned to the invoking client.
-    if let Err(error) = publish_mutation_hint(&window, &result) {
+    if let Err(error) = publish_mutation_hint(&webview, &result) {
         longhorn_core::report_best_effort_failure("settings.mutation-hint-emit", error);
     }
     Ok(result)
@@ -89,17 +96,17 @@ pub async fn longhorn_settings_apply<R: Runtime>(
 /// Resets selected user overrides through one checked apply unit.
 #[tauri::command]
 pub async fn longhorn_settings_reset<R: Runtime>(
-    window: WebviewWindow<R>,
+    webview: Webview<R>,
     state: State<'_, TauriSettingsState>,
     command: SettingsResetCommand,
 ) -> Result<SettingsMutationResult, SettingsHostError> {
-    let result = run_blocking(state, &window, move |assembly, label| {
+    let result = run_blocking(state, &webview, move |assembly, label| {
         assembly.reset(label, command)
     })
     .await?;
     // Events are non-durable hints. A failed hint must not erase a durable
     // mutation receipt returned to the invoking client.
-    if let Err(error) = publish_mutation_hint(&window, &result) {
+    if let Err(error) = publish_mutation_hint(&webview, &result) {
         longhorn_core::report_best_effort_failure("settings.mutation-hint-emit", error);
     }
     Ok(result)
@@ -140,13 +147,13 @@ pub fn publish_scope_changed<R: Runtime>(
 }
 
 fn publish_mutation_hint<R: Runtime>(
-    window: &WebviewWindow<R>,
+    webview: &Webview<R>,
     result: &SettingsMutationResult,
 ) -> Result<(), SettingsHostError> {
     let Some(event) = mutation_changed_event(result) else {
         return Ok(());
     };
-    window
+    webview
         .emit(SETTINGS_SCOPE_CHANGED_EVENT, event)
         .map_err(|error| SettingsHostError::event_publication(error.to_string()))
 }

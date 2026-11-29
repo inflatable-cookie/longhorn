@@ -129,7 +129,7 @@ fn destructive_refusals_cross_the_tauri_command_boundary() {
     let mut delete = delete_command();
     delete.entry_id = longhorn_core::HistoryEntryId::new("entry:blocked").unwrap();
     let result = tauri::async_runtime::block_on(longhorn_history_tree_delete_continuation(
-        window.clone(),
+        window.as_ref().clone(),
         app.state(),
         delete,
     ))
@@ -139,9 +139,12 @@ fn destructive_refusals_cross_the_tauri_command_boundary() {
     );
     let mut prune = prune_command();
     prune.maximum_entries = 0;
-    let result =
-        tauri::async_runtime::block_on(longhorn_history_tree_prune(window, app.state(), prune))
-            .unwrap();
+    let result = tauri::async_runtime::block_on(longhorn_history_tree_prune(
+        window.as_ref().clone(),
+        app.state(),
+        prune,
+    ))
+    .unwrap();
     assert!(
         matches!(result, ForkPruneResult::Rejected { rejection } if rejection.code == longhorn_history_tree::ForkRetentionRejectionCode::ZeroLimit)
     );
@@ -161,13 +164,16 @@ fn mock_runtime_uses_one_injected_caller_aware_assembly() {
         .build()
         .unwrap();
     assert_eq!(
-        tauri::async_runtime::block_on(longhorn_history_tree_snapshot(window.clone(), app.state()))
-            .unwrap(),
+        tauri::async_runtime::block_on(longhorn_history_tree_snapshot(
+            window.as_ref().clone(),
+            app.state()
+        ))
+        .unwrap(),
         snapshot()
     );
     assert_eq!(
         tauri::async_runtime::block_on(longhorn_history_tree_path(
-            window.clone(),
+            window.as_ref().clone(),
             app.state(),
             path_command()
         ))
@@ -176,7 +182,7 @@ fn mock_runtime_uses_one_injected_caller_aware_assembly() {
     );
     assert_eq!(
         tauri::async_runtime::block_on(longhorn_history_tree_branches(
-            window.clone(),
+            window.as_ref().clone(),
             app.state(),
             branch_command()
         ))
@@ -185,7 +191,7 @@ fn mock_runtime_uses_one_injected_caller_aware_assembly() {
     );
     assert_eq!(
         tauri::async_runtime::block_on(longhorn_history_tree_continuations(
-            window.clone(),
+            window.as_ref().clone(),
             app.state(),
             continuation_command()
         ))
@@ -194,7 +200,7 @@ fn mock_runtime_uses_one_injected_caller_aware_assembly() {
     );
     assert_eq!(
         tauri::async_runtime::block_on(longhorn_history_tree_delete_continuation(
-            window.clone(),
+            window.as_ref().clone(),
             app.state(),
             delete_command()
         ))
@@ -203,7 +209,7 @@ fn mock_runtime_uses_one_injected_caller_aware_assembly() {
     );
     assert_eq!(
         tauri::async_runtime::block_on(longhorn_history_tree_prune(
-            window.clone(),
+            window.as_ref().clone(),
             app.state(),
             prune_command()
         ))
@@ -212,7 +218,7 @@ fn mock_runtime_uses_one_injected_caller_aware_assembly() {
     );
     assert_eq!(
         tauri::async_runtime::block_on(longhorn_history_tree_navigate(
-            window,
+            window.as_ref().clone(),
             app.state(),
             navigation_command()
         ))
@@ -304,4 +310,67 @@ fn prune_command() -> ForkPruneCommand {
 }
 fn navigation_command() -> ForkNavigationCommand {
     serde_json::from_value(serde_json::json!({"protocolVersion":2,"authorityEpoch":7,"historyId":"history:tree","planId":"plan:test","expectedRevision":4,"target":{"kind":"redo"}})).unwrap()
+}
+
+#[test]
+fn island_window_admits_only_its_ui_webview() {
+    use tauri::{
+        LogicalPosition, LogicalSize, Webview, test::MockRuntime, webview::WebviewBuilder,
+    };
+
+    let calls = Arc::new(Mutex::new(Vec::new()));
+    let assembly = ForkHistoryHandlerAssembly::new(Authority {
+        calls: Arc::clone(&calls),
+    });
+    let app = tauri::test::mock_builder()
+        .invoke_handler(tauri::generate_handler![
+            longhorn_tauri_history_tree::longhorn_history_tree_snapshot
+        ])
+        .manage(TauriForkHistoryState::new(Arc::new(assembly)))
+        .build(tauri::test::mock_context(tauri::test::noop_assets()))
+        .unwrap();
+    let window = WebviewWindowBuilder::new(&app, "history", WebviewUrl::default())
+        .build()
+        .unwrap();
+    let ui: &Webview<MockRuntime> = window.as_ref();
+    let child = ui
+        .window()
+        .add_child(
+            WebviewBuilder::new("preview-island", WebviewUrl::default()),
+            LogicalPosition::new(0., 0.),
+            LogicalSize::new(100., 100.),
+        )
+        .unwrap();
+    assert!(app.get_webview_window("history").is_none());
+
+    let body = serde_json::json!({});
+    let invoke = |webview: &Webview<MockRuntime>| {
+        tauri::test::get_ipc_response(
+            &std::borrow::Cow::Borrowed(webview),
+            tauri::webview::InvokeRequest {
+                cmd: "longhorn_history_tree_snapshot".into(),
+                callback: tauri::ipc::CallbackFn(0),
+                error: tauri::ipc::CallbackFn(1),
+                url: "tauri://localhost".parse().unwrap(),
+                body: tauri::ipc::InvokeBody::Json(body.clone()),
+                headers: Default::default(),
+                invoke_key: tauri::test::INVOKE_KEY.into(),
+            },
+        )
+    };
+    assert_eq!(
+        invoke(ui)
+            .unwrap()
+            .deserialize::<serde_json::Value>()
+            .unwrap(),
+        serde_json::json!(snapshot())
+    );
+    let error: ForkHistoryHostError = serde_json::from_value(invoke(&child).unwrap_err()).unwrap();
+    assert_eq!(
+        error.code,
+        longhorn_tauri_history_tree::ForkHistoryHostErrorCode::AuthorityUnavailable
+    );
+    assert!(!error.retryable);
+    assert!(error.message.contains("preview-island"));
+    assert_eq!(*calls.lock().unwrap(), ["snapshot:history"]);
 }

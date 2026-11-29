@@ -5,8 +5,8 @@ use longhorn_update::{
     UpdateCheckCommand, UpdateDeferCommand, UpdateOutcomeProjection, UpdatePrepareCommand,
     UpdateProgressEvent, UpdateProtocolVersion, UpdateSelectChannelCommand, UpdateSnapshot,
 };
-use tauri::ipc::Channel;
-use tauri::{AppHandle, Emitter, Runtime, State, WebviewWindow};
+use tauri::ipc::JavaScriptChannelId;
+use tauri::{AppHandle, Emitter, Runtime, State, Webview};
 
 use crate::{UpdateHandlerAssembly, UpdateHostAuthority, UpdateHostError};
 
@@ -28,7 +28,7 @@ impl TauriUpdateState {
 
 async fn run_blocking<R: Runtime, T: Send + 'static>(
     state: State<'_, TauriUpdateState>,
-    window: &WebviewWindow<R>,
+    webview: &Webview<R>,
     action: impl FnOnce(
         &UpdateHandlerAssembly<dyn UpdateHostAuthority>,
         &str,
@@ -37,7 +37,14 @@ async fn run_blocking<R: Runtime, T: Send + 'static>(
     + 'static,
 ) -> Result<T, UpdateHostError> {
     let assembly = Arc::clone(&state.assembly);
-    let label = window.label().to_owned();
+    let label = webview.label();
+    if webview.window().label() != label {
+        return Err(UpdateHostError::authority(
+            format!("webview {label} is not its window's UI webview"),
+            false,
+        ));
+    }
+    let label = label.to_owned();
     tauri::async_runtime::spawn_blocking(move || action(&assembly, &label))
         .await
         .map_err(|_| UpdateHostError::state_unavailable())?
@@ -46,52 +53,52 @@ async fn run_blocking<R: Runtime, T: Send + 'static>(
 /// Returns caller-authorized update state.
 #[tauri::command]
 pub async fn longhorn_update_snapshot<R: Runtime>(
-    window: WebviewWindow<R>,
+    webview: Webview<R>,
     state: State<'_, TauriUpdateState>,
 ) -> Result<UpdateSnapshot, UpdateHostError> {
-    run_blocking(state, &window, |assembly, label| assembly.snapshot(label)).await
+    run_blocking(state, &webview, |assembly, label| assembly.snapshot(label)).await
 }
 
 /// Asks the source for the channel's current manifest.
 #[tauri::command]
 pub async fn longhorn_update_check<R: Runtime>(
-    window: WebviewWindow<R>,
+    webview: Webview<R>,
     state: State<'_, TauriUpdateState>,
     command: UpdateCheckCommand,
 ) -> Result<UpdateOutcomeProjection, UpdateHostError> {
-    let outcome = run_blocking(state, &window, move |assembly, label| {
+    let outcome = run_blocking(state, &webview, move |assembly, label| {
         assembly.check(label, command)
     })
     .await?;
-    emitting(&window, outcome, UpdateChangedKind::Checked)
+    emitting(&webview, outcome, UpdateChangedKind::Checked)
 }
 
 /// Follows a different channel from now on.
 #[tauri::command]
 pub async fn longhorn_update_select_channel<R: Runtime>(
-    window: WebviewWindow<R>,
+    webview: Webview<R>,
     state: State<'_, TauriUpdateState>,
     command: UpdateSelectChannelCommand,
 ) -> Result<UpdateOutcomeProjection, UpdateHostError> {
-    let outcome = run_blocking(state, &window, move |assembly, label| {
+    let outcome = run_blocking(state, &webview, move |assembly, label| {
         assembly.select_channel(label, command)
     })
     .await?;
-    emitting(&window, outcome, UpdateChangedKind::ChannelSelected)
+    emitting(&webview, outcome, UpdateChangedKind::ChannelSelected)
 }
 
 /// Declines a version for now.
 #[tauri::command]
 pub async fn longhorn_update_defer<R: Runtime>(
-    window: WebviewWindow<R>,
+    webview: Webview<R>,
     state: State<'_, TauriUpdateState>,
     command: UpdateDeferCommand,
 ) -> Result<UpdateOutcomeProjection, UpdateHostError> {
-    let outcome = run_blocking(state, &window, move |assembly, label| {
+    let outcome = run_blocking(state, &webview, move |assembly, label| {
         assembly.defer(label, command)
     })
     .await?;
-    emitting(&window, outcome, UpdateChangedKind::Deferred)
+    emitting(&webview, outcome, UpdateChangedKind::Deferred)
 }
 
 /// Fetches, verifies and retains an update for a later apply.
@@ -99,11 +106,11 @@ pub async fn longhorn_update_defer<R: Runtime>(
 /// Runs on a blocking thread so the transfer does not hold the main thread.
 /// IPC callers can supply an `onProgress` channel to receive live byte progress.
 pub async fn longhorn_update_prepare<R: Runtime>(
-    window: WebviewWindow<R>,
+    webview: Webview<R>,
     state: State<'_, TauriUpdateState>,
     command: UpdatePrepareCommand,
 ) -> Result<UpdateOutcomeProjection, UpdateHostError> {
-    prepare(window, state, command, None).await
+    prepare(webview, state, command, None).await
 }
 
 #[doc(hidden)]
@@ -125,10 +132,13 @@ macro_rules! __tauri_command_name_longhorn_update_prepare {
 pub use ipc::dispatch_update;
 
 mod ipc {
-    use tauri::ipc::{Invoke, JavaScriptChannelId};
-    use tauri::{Runtime, State, WebviewWindow};
+    use tauri::ipc::Invoke;
+    use tauri::{Runtime, State, Webview};
 
-    use super::{TauriUpdateState, UpdateHostError, UpdateOutcomeProjection, UpdatePrepareCommand};
+    use super::{
+        JavaScriptChannelId, TauriUpdateState, UpdateHostError, UpdateOutcomeProjection,
+        UpdatePrepareCommand,
+    };
 
     #[doc(hidden)]
     /// Dispatches update IPC extensions through Tauri's argument parser.
@@ -139,26 +149,26 @@ mod ipc {
 
     #[tauri::command]
     async fn longhorn_update_prepare<R: Runtime>(
-        window: WebviewWindow<R>,
+        webview: Webview<R>,
         state: State<'_, TauriUpdateState>,
         command: UpdatePrepareCommand,
         on_progress: Option<JavaScriptChannelId>,
     ) -> Result<UpdateOutcomeProjection, UpdateHostError> {
-        let progress = on_progress.map(|id| id.channel_on(window.as_ref().clone()));
-        super::prepare(window, state, command, progress).await
+        super::prepare(webview, state, command, on_progress).await
     }
 }
 
 async fn prepare<R: Runtime>(
-    window: WebviewWindow<R>,
+    webview: Webview<R>,
     state: State<'_, TauriUpdateState>,
     command: UpdatePrepareCommand,
-    progress: Option<Channel<UpdateProgressEvent>>,
+    on_progress: Option<JavaScriptChannelId>,
 ) -> Result<UpdateOutcomeProjection, UpdateHostError> {
-    let assembly = Arc::clone(&state.assembly);
-    let label = window.label().to_owned();
-    let outcome = tauri::async_runtime::spawn_blocking(move || {
-        assembly.prepare(&label, command, &mut |event| {
+    let progress_webview = webview.clone();
+    let outcome = run_blocking(state, &webview, move |assembly, label| {
+        let progress =
+            on_progress.map(|id| id.channel_on::<_, UpdateProgressEvent>(progress_webview));
+        assembly.prepare(label, command, &mut |event| {
             if let Some(channel) = &progress
                 && let Err(error) = channel.send(event)
             {
@@ -166,9 +176,8 @@ async fn prepare<R: Runtime>(
             }
         })
     })
-    .await
-    .map_err(|_| UpdateHostError::state_unavailable())??;
-    emitting(&window, outcome, UpdateChangedKind::Progressed)
+    .await?;
+    emitting(&webview, outcome, UpdateChangedKind::Progressed)
 }
 
 /// Applies the retained staged artifact, replacing the application.
@@ -177,11 +186,11 @@ async fn prepare<R: Runtime>(
 /// refused lease returns a deferred outcome rather than an adapter error.
 #[tauri::command]
 pub async fn longhorn_update_apply<R: Runtime>(
-    window: WebviewWindow<R>,
+    webview: Webview<R>,
     state: State<'_, TauriUpdateState>,
     command: UpdateApplyCommand,
 ) -> Result<UpdateOutcomeProjection, UpdateHostError> {
-    let outcome = run_blocking(state, &window, move |assembly, label| {
+    let outcome = run_blocking(state, &webview, move |assembly, label| {
         assembly.apply(label, command)
     })
     .await?;
@@ -191,21 +200,21 @@ pub async fn longhorn_update_apply<R: Runtime>(
     } else {
         UpdateChangedKind::Progressed
     };
-    emitting(&window, outcome, kind)
+    emitting(&webview, outcome, kind)
 }
 
 /// Discards the retained staged artifact.
 #[tauri::command]
 pub async fn longhorn_update_cancel<R: Runtime>(
-    window: WebviewWindow<R>,
+    webview: Webview<R>,
     state: State<'_, TauriUpdateState>,
     command: UpdateCancelCommand,
 ) -> Result<UpdateOutcomeProjection, UpdateHostError> {
-    let outcome = run_blocking(state, &window, move |assembly, label| {
+    let outcome = run_blocking(state, &webview, move |assembly, label| {
         assembly.cancel(label, command)
     })
     .await?;
-    emitting(&window, outcome, UpdateChangedKind::Progressed)
+    emitting(&webview, outcome, UpdateChangedKind::Progressed)
 }
 
 /// Publishes a trusted update invalidation hint after an external commit.
@@ -245,12 +254,12 @@ pub fn update_changed_event(
 
 /// Emits the hint for a committed outcome, then returns it.
 fn emitting<R: Runtime>(
-    window: &WebviewWindow<R>,
+    webview: &Webview<R>,
     outcome: UpdateOutcomeProjection,
     kind: UpdateChangedKind,
 ) -> Result<UpdateOutcomeProjection, UpdateHostError> {
     if let Some(event) = update_changed_event(&outcome, kind)
-        && let Err(error) = window.emit(UPDATE_CHANGED_EVENT, event)
+        && let Err(error) = webview.emit(UPDATE_CHANGED_EVENT, event)
     {
         longhorn_core::report_best_effort_failure("update.changed-emit", error);
     }

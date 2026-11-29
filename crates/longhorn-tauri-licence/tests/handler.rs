@@ -121,13 +121,16 @@ fn mock_runtime_uses_one_injected_caller_aware_assembly() {
     let (protocol_version, authority_epoch) = envelope();
 
     assert_eq!(
-        tauri::async_runtime::block_on(longhorn_licence_snapshot(window.clone(), app.state()))
-            .unwrap(),
+        tauri::async_runtime::block_on(longhorn_licence_snapshot(
+            window.as_ref().clone(),
+            app.state()
+        ))
+        .unwrap(),
         snapshot()
     );
     assert_eq!(
         tauri::async_runtime::block_on(longhorn_licence_activate(
-            window.clone(),
+            window.as_ref().clone(),
             app.state(),
             LicenceActivateCommand {
                 protocol_version,
@@ -143,7 +146,7 @@ fn mock_runtime_uses_one_injected_caller_aware_assembly() {
     );
     assert_eq!(
         tauri::async_runtime::block_on(longhorn_licence_deactivate(
-            window.clone(),
+            window.as_ref().clone(),
             app.state(),
             LicenceDeactivateCommand {
                 protocol_version,
@@ -155,7 +158,7 @@ fn mock_runtime_uses_one_injected_caller_aware_assembly() {
     );
     assert_eq!(
         tauri::async_runtime::block_on(longhorn_licence_refresh(
-            window.clone(),
+            window.as_ref().clone(),
             app.state(),
             LicenceRefreshCommand {
                 protocol_version,
@@ -169,7 +172,7 @@ fn mock_runtime_uses_one_injected_caller_aware_assembly() {
     // state as it remains, not an adapter error.
     assert_eq!(
         tauri::async_runtime::block_on(longhorn_licence_release_seat(
-            window.clone(),
+            window.as_ref().clone(),
             app.state(),
             LicenceReleaseSeatCommand {
                 protocol_version,
@@ -182,7 +185,7 @@ fn mock_runtime_uses_one_injected_caller_aware_assembly() {
     );
     assert_eq!(
         tauri::async_runtime::block_on(longhorn_licence_rename_seat(
-            window,
+            window.as_ref().clone(),
             app.state(),
             LicenceRenameSeatCommand {
                 protocol_version,
@@ -268,7 +271,7 @@ fn committed_seat_release_emits_seat_released() {
     });
     let (protocol_version, authority_epoch) = envelope();
     tauri::async_runtime::block_on(longhorn_licence_release_seat(
-        window,
+        window.as_ref().clone(),
         app.state(),
         LicenceReleaseSeatCommand {
             protocol_version,
@@ -281,4 +284,68 @@ fn committed_seat_release_emits_seat_released() {
         received.lock().unwrap()[0].kind,
         LicenceChangedKind::SeatReleased
     );
+}
+
+#[test]
+fn island_window_admits_only_its_ui_webview() {
+    use tauri::{
+        LogicalPosition, LogicalSize, Webview, test::MockRuntime, webview::WebviewBuilder,
+    };
+
+    let calls = Arc::new(Mutex::new(Vec::new()));
+    let assembly = LicenceHandlerAssembly::new(Authority {
+        calls: Arc::clone(&calls),
+        release_commits: false,
+    });
+    let app = tauri::test::mock_builder()
+        .invoke_handler(tauri::generate_handler![
+            longhorn_tauri_licence::longhorn_licence_snapshot
+        ])
+        .manage(TauriLicenceState::new(Arc::new(assembly)))
+        .build(tauri::test::mock_context(tauri::test::noop_assets()))
+        .unwrap();
+    let window = WebviewWindowBuilder::new(&app, "settings", WebviewUrl::default())
+        .build()
+        .unwrap();
+    let ui: &Webview<MockRuntime> = window.as_ref();
+    let child = ui
+        .window()
+        .add_child(
+            WebviewBuilder::new("preview-island", WebviewUrl::default()),
+            LogicalPosition::new(0., 0.),
+            LogicalSize::new(100., 100.),
+        )
+        .unwrap();
+    assert!(app.get_webview_window("settings").is_none());
+
+    let body = serde_json::json!({});
+    let invoke = |webview: &Webview<MockRuntime>| {
+        tauri::test::get_ipc_response(
+            &std::borrow::Cow::Borrowed(webview),
+            tauri::webview::InvokeRequest {
+                cmd: "longhorn_licence_snapshot".into(),
+                callback: tauri::ipc::CallbackFn(0),
+                error: tauri::ipc::CallbackFn(1),
+                url: "tauri://localhost".parse().unwrap(),
+                body: tauri::ipc::InvokeBody::Json(body.clone()),
+                headers: Default::default(),
+                invoke_key: tauri::test::INVOKE_KEY.into(),
+            },
+        )
+    };
+    assert_eq!(
+        invoke(ui)
+            .unwrap()
+            .deserialize::<serde_json::Value>()
+            .unwrap(),
+        serde_json::json!(snapshot())
+    );
+    let error: LicenceHostError = serde_json::from_value(invoke(&child).unwrap_err()).unwrap();
+    assert_eq!(
+        error.code,
+        longhorn_tauri_licence::LicenceHostErrorCode::AuthorityUnavailable
+    );
+    assert!(!error.retryable);
+    assert!(error.message.contains("preview-island"));
+    assert_eq!(*calls.lock().unwrap(), ["snapshot:settings"]);
 }
