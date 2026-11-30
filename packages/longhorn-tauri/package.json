@@ -1,6 +1,6 @@
 {
   "name": "@inflatable-cookie/longhorn-tauri",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -74,7 +74,7 @@
     "LICENSE"
   ],
   "peerDependencies": {
-    "@inflatable-cookie/longhorn": "0.6.0",
+    "@inflatable-cookie/longhorn": "0.7.0",
     "@tauri-apps/api": "^2.13.0"
   },
   "sideEffects": false,
