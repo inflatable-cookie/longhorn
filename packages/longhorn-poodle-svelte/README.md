@@ -10,8 +10,9 @@ effigy check:svelte
 effigy test:vitest
 ```
 
-The root exports the framework-agnostic reactive state — layout, surfaces,
-transfer, and surface transfer — as `.svelte.ts` runes modules:
+The root exports the framework-agnostic reactive state. Layout, surfaces,
+transfer, and surface transfer have their own subpaths. These are runes modules,
+published as `.svelte.js` with declarations:
 
 - `@inflatable-cookie/longhorn-poodle-svelte` — lifecycle, client status, scheduler
 - `/layout`, `/surfaces`, `/transfer`, `/surface-transfer`

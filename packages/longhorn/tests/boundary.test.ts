@@ -2,6 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
+import { sourceForTarget } from "../../../scripts/package-layout.ts";
+
 const packageRoot = new URL("../", import.meta.url);
 const metadata = JSON.parse(readFileSync(new URL("package.json", packageRoot), "utf8")) as Record<
   string,
@@ -35,7 +37,7 @@ describe("@inflatable-cookie/longhorn package boundary", () => {
     expect(metadata.peerDependenciesMeta).toBeUndefined();
   });
 
-  test("exports one root per domain and every target resolves", () => {
+  test("exports one root per domain and every target has a source", () => {
     const exports = metadata.exports as Record<string, string | Record<string, string>>;
     for (const domain of DOMAINS) {
       expect(exports[`./${domain}`]).toBeDefined();
@@ -43,7 +45,8 @@ describe("@inflatable-cookie/longhorn package boundary", () => {
     for (const target of Object.values(exports)) {
       const paths = typeof target === "string" ? [target] : Object.values(target);
       for (const path of paths) {
-        expect(existsSync(new URL(path, packageRoot))).toBeTrue();
+        // Targets name built output; `check:packages` proves the tarball.
+        expect(existsSync(new URL(sourceForTarget(path), packageRoot))).toBeTrue();
       }
     }
   });

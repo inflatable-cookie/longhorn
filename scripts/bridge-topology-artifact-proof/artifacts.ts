@@ -104,7 +104,7 @@ export async function packTypescriptArtifacts(
   const identities = [];
   for (const [name, directory] of typescriptPackages) {
     await run(
-      ["bun", "pm", "pack", "--destination", artifactRoot, "--ignore-scripts", "--quiet"],
+      ["bun", "pm", "pack", "--destination", artifactRoot, "--quiet"],
       join(repoRoot, "packages", directory),
     );
     const path = join(
@@ -204,7 +204,7 @@ async function inspectNpmArtifact(name: string, path: string, artifactRoot: stri
   const extractRoot = join(artifactRoot, `inspect-${name.replace("@", "").replace("/", "-")}`);
   await mkdir(extractRoot);
   await run(["tar", "-xzf", path, "-C", extractRoot], artifactRoot);
-  const source = await readSourceTree(join(extractRoot, "package", "src"));
+  const source = await readSourceTree(join(extractRoot, "package", "dist"));
   assertProductNeutral(`${name} TypeScript artifact`, source);
   if (name === bridgePackageName) {
     assertBridgeSurface(name, packedManifest.exports ?? {}, source);
@@ -267,7 +267,7 @@ export function assertProductNeutral(
 
 async function readSourceTree(root: string): Promise<string> {
   const files = (await readdir(root, { recursive: true }))
-    .filter((path) => /\.(rs|ts|svelte)$/.test(path))
+    .filter((path) => /\.(rs|ts|js|svelte)$/.test(path))
     .sort();
   return (await Promise.all(files.map((path) => readFile(join(root, path), "utf8")))).join("\n");
 }

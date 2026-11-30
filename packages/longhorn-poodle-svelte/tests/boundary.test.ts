@@ -5,6 +5,8 @@ import { URL as NodeURL, fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
+import { sourceForTarget } from "../../../scripts/package-layout.ts";
+
 // Node's URL, not the global: the happy-dom environment shadows `URL` with a
 // window implementation that resolves a file-scheme base against the page
 // location, which would send every path here to http://localhost.
@@ -68,13 +70,14 @@ describe("@inflatable-cookie/longhorn-poodle-svelte package boundary", () => {
     });
   });
 
-  it("resolves every export target", async () => {
+  it("has a source for every export target", async () => {
     const metadata = JSON.parse(await readFile(resolve(packageRoot, "package.json"), "utf8"));
     const exports = metadata.exports as Record<string, string | Record<string, string>>;
     for (const target of Object.values(exports)) {
       const paths = typeof target === "string" ? [target] : Object.values(target);
       for (const path of paths) {
-        await expect(stat(resolve(packageRoot, path))).resolves.toBeDefined();
+        // Targets name built output; `check:packages` proves the tarball.
+        await expect(stat(resolve(packageRoot, sourceForTarget(path)))).resolves.toBeDefined();
       }
     }
   });

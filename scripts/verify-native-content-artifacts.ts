@@ -201,7 +201,7 @@ async function packTypescriptArtifacts() {
   const paths = new Map<string, string>();
   for (const [name, directory] of packages) {
     await run(
-      ["bun", "pm", "pack", "--destination", typescriptArtifactRoot, "--ignore-scripts", "--quiet"],
+      ["bun", "pm", "pack", "--destination", typescriptArtifactRoot, "--quiet"],
       join(repoRoot, "packages", directory),
     );
     const path = join(
@@ -261,13 +261,13 @@ async function inspectTypescriptArtifact(name: string, path: string) {
   // artifact for a Poodle edge would flag every unrelated Poodle projection in
   // it. The claim was always about the native-content tier specifically, so it
   // is scoped to that subtree; the mechanism markers still apply everywhere.
-  const packageSrc = join(extractRoot, "package", "src");
-  const source = await readSourceTree(packageSrc);
+  const packageDist = join(extractRoot, "package", "dist");
+  const source = await readSourceTree(packageDist);
   // Card 232's in-page shim is the one domain that walks the live DOM. Keep
   // querySelector forbidden everywhere else in the peerless package.
   const sourceWithoutShim =
     name === "@inflatable-cookie/longhorn"
-      ? await readSourceTree(packageSrc, (path) => !path.startsWith("agent-control/"))
+      ? await readSourceTree(packageDist, (path) => !path.startsWith("agent-control/"))
       : source;
   for (const marker of ["SignalPlugin", "wgpu", "devicePixelRatio"]) {
     if (source.includes(marker)) {
@@ -279,7 +279,7 @@ async function inspectTypescriptArtifact(name: string, path: string) {
   }
   const nativeContentSource =
     name === "@inflatable-cookie/longhorn-poodle-svelte"
-      ? await readSourceTree(join(packageSrc, "native-content"))
+      ? await readSourceTree(join(packageDist, "native-content"))
       : source;
   if (nativeContentSource.includes("@inflatable-cookie/poodle-")) {
     throw new Error(`${name} native-content tier contains a Poodle edge`);
@@ -785,7 +785,7 @@ async function assertSingleSvelteRuntime(stage: string) {
 
 async function readSourceTree(root: string, include = (_path: string) => true) {
   const files = (await readdir(root, { recursive: true }))
-    .filter((path) => /\.(rs|ts|svelte)$/.test(path))
+    .filter((path) => /\.(rs|ts|js|svelte)$/.test(path))
     .filter((path) => include(path.replaceAll("\\", "/")))
     .sort();
   return (await Promise.all(files.map((path) => readFile(join(root, path), "utf8")))).join("\n");

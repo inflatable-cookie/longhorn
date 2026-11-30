@@ -22,6 +22,8 @@ export default defineConfig({
         plugins: [svelte()],
         resolve: {
           conditions: ["browser"],
+          // Workspace packages resolve to source through the tsconfig paths.
+          tsconfigPaths: true,
         },
         ssr: {
           noExternal,
@@ -36,6 +38,9 @@ export default defineConfig({
       },
       {
         plugins: [svelte()],
+        resolve: {
+          tsconfigPaths: true,
+        },
         test: {
           name: "ssr",
           environment: "node",

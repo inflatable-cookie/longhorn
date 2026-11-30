@@ -8,6 +8,29 @@
     "noFallthroughCasesInSwitch": true,
     "noImplicitOverride": true,
     "noUncheckedIndexedAccess": true,
+    // The packages publish built output, so their export maps name `dist/`.
+    // Inside this repository the same specifiers resolve to source, with no
+    // build step. `scripts/package-layout.test.ts` holds this to the exports.
+    "paths": {
+      "@inflatable-cookie/longhorn/*/protocol": ["./packages/longhorn/src/*/generated/protocol.ts"],
+      "@inflatable-cookie/longhorn/*": [
+        "./packages/longhorn/src/*/index.ts",
+        "./packages/longhorn/src/*.ts"
+      ],
+      "@inflatable-cookie/longhorn-tauri": ["./packages/longhorn-tauri/src/transport/index.ts"],
+      "@inflatable-cookie/longhorn-tauri/events": [
+        "./packages/longhorn-tauri/src/transport/events.ts"
+      ],
+      "@inflatable-cookie/longhorn-tauri/*": ["./packages/longhorn-tauri/src/*.ts"],
+      "@inflatable-cookie/longhorn-poodle-svelte": [
+        "./packages/longhorn-poodle-svelte/src/bindings/index.ts"
+      ],
+      "@inflatable-cookie/longhorn-poodle-svelte/*": [
+        "./packages/longhorn-poodle-svelte/src/bindings/*.svelte.ts",
+        "./packages/longhorn-poodle-svelte/src/*.ts",
+        "./packages/longhorn-poodle-svelte/src/*/index.ts"
+      ]
+    },
     "resolveJsonModule": true,
     "skipLibCheck": true,
     "strict": true,

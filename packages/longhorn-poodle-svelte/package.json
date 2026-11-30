@@ -9,147 +9,150 @@
   },
   "homepage": "https://github.com/inflatable-cookie/longhorn#readme",
   "type": "module",
-  "types": "./src/bindings/index.ts",
+  "types": "./dist/bindings/index.d.ts",
   "exports": {
     ".": {
-      "types": "./src/bindings/index.ts",
-      "svelte": "./src/bindings/index.ts",
-      "import": "./src/bindings/index.ts",
-      "default": "./src/bindings/index.ts"
+      "types": "./dist/bindings/index.d.ts",
+      "svelte": "./dist/bindings/index.js",
+      "import": "./dist/bindings/index.js",
+      "default": "./dist/bindings/index.js"
     },
     "./commands/poodle": {
-      "types": "./src/commands/poodle.ts",
-      "svelte": "./src/commands/poodle.ts",
-      "import": "./src/commands/poodle.ts",
-      "default": "./src/commands/poodle.ts"
+      "types": "./dist/commands/poodle.d.ts",
+      "svelte": "./dist/commands/poodle.js",
+      "import": "./dist/commands/poodle.js",
+      "default": "./dist/commands/poodle.js"
     },
     "./commands/svelte": {
-      "types": "./src/commands/svelte.ts",
-      "svelte": "./src/commands/svelte.ts",
-      "import": "./src/commands/svelte.ts",
-      "default": "./src/commands/svelte.ts"
+      "types": "./dist/commands/svelte.d.ts",
+      "svelte": "./dist/commands/svelte.js",
+      "import": "./dist/commands/svelte.js",
+      "default": "./dist/commands/svelte.js"
     },
     "./config/poodle": {
-      "types": "./src/config/poodle.ts",
-      "svelte": "./src/config/poodle.ts",
-      "import": "./src/config/poodle.ts",
-      "default": "./src/config/poodle.ts"
+      "types": "./dist/config/poodle.d.ts",
+      "svelte": "./dist/config/poodle.js",
+      "import": "./dist/config/poodle.js",
+      "default": "./dist/config/poodle.js"
     },
     "./history-tree/svelte": {
-      "types": "./src/history-tree/svelte.ts",
-      "svelte": "./src/history-tree/svelte.ts",
-      "import": "./src/history-tree/svelte.ts",
-      "default": "./src/history-tree/svelte.ts"
+      "types": "./dist/history-tree/svelte.d.ts",
+      "svelte": "./dist/history-tree/svelte.js",
+      "import": "./dist/history-tree/svelte.js",
+      "default": "./dist/history-tree/svelte.js"
     },
     "./history/svelte": {
-      "types": "./src/history/svelte.ts",
-      "svelte": "./src/history/svelte.ts",
-      "import": "./src/history/svelte.ts",
-      "default": "./src/history/svelte.ts"
+      "types": "./dist/history/svelte.d.ts",
+      "svelte": "./dist/history/svelte.js",
+      "import": "./dist/history/svelte.js",
+      "default": "./dist/history/svelte.js"
     },
     "./layout": {
-      "types": "./src/bindings/layout.svelte.ts",
-      "svelte": "./src/bindings/layout.svelte.ts",
-      "import": "./src/bindings/layout.svelte.ts",
-      "default": "./src/bindings/layout.svelte.ts"
+      "types": "./dist/bindings/layout.svelte.d.ts",
+      "svelte": "./dist/bindings/layout.svelte.js",
+      "import": "./dist/bindings/layout.svelte.js",
+      "default": "./dist/bindings/layout.svelte.js"
     },
     "./licence/poodle": {
-      "types": "./src/licence/poodle.ts",
-      "svelte": "./src/licence/poodle.ts",
-      "import": "./src/licence/poodle.ts",
-      "default": "./src/licence/poodle.ts"
+      "types": "./dist/licence/poodle.d.ts",
+      "svelte": "./dist/licence/poodle.js",
+      "import": "./dist/licence/poodle.js",
+      "default": "./dist/licence/poodle.js"
     },
     "./native-content": {
-      "types": "./src/native-content/index.ts",
-      "svelte": "./src/native-content/index.ts",
-      "import": "./src/native-content/index.ts",
-      "default": "./src/native-content/index.ts"
+      "types": "./dist/native-content/index.d.ts",
+      "svelte": "./dist/native-content/index.js",
+      "import": "./dist/native-content/index.js",
+      "default": "./dist/native-content/index.js"
     },
     "./notifications/poodle": {
-      "types": "./src/notifications/poodle.ts",
-      "svelte": "./src/notifications/poodle.ts",
-      "import": "./src/notifications/poodle.ts",
-      "default": "./src/notifications/poodle.ts"
+      "types": "./dist/notifications/poodle.d.ts",
+      "svelte": "./dist/notifications/poodle.js",
+      "import": "./dist/notifications/poodle.js",
+      "default": "./dist/notifications/poodle.js"
     },
     "./notifications/svelte": {
-      "types": "./src/notifications/svelte.ts",
-      "svelte": "./src/notifications/svelte.ts",
-      "import": "./src/notifications/svelte.ts",
-      "default": "./src/notifications/svelte.ts"
+      "types": "./dist/notifications/svelte.d.ts",
+      "svelte": "./dist/notifications/svelte.js",
+      "import": "./dist/notifications/svelte.js",
+      "default": "./dist/notifications/svelte.js"
     },
     "./operation/poodle": {
-      "types": "./src/operation/poodle.ts",
-      "svelte": "./src/operation/poodle.ts",
-      "import": "./src/operation/poodle.ts",
-      "default": "./src/operation/poodle.ts"
+      "types": "./dist/operation/poodle.d.ts",
+      "svelte": "./dist/operation/poodle.js",
+      "import": "./dist/operation/poodle.js",
+      "default": "./dist/operation/poodle.js"
     },
     "./operation/svelte": {
-      "types": "./src/operation/svelte.ts",
-      "svelte": "./src/operation/svelte.ts",
-      "import": "./src/operation/svelte.ts",
-      "default": "./src/operation/svelte.ts"
+      "types": "./dist/operation/svelte.d.ts",
+      "svelte": "./dist/operation/svelte.js",
+      "import": "./dist/operation/svelte.js",
+      "default": "./dist/operation/svelte.js"
     },
     "./package.json": "./package.json",
     "./poodle": {
-      "types": "./src/poodle/index.ts",
-      "svelte": "./src/poodle/index.ts",
-      "import": "./src/poodle/index.ts",
-      "default": "./src/poodle/index.ts"
+      "types": "./dist/poodle/index.d.ts",
+      "svelte": "./dist/poodle/index.js",
+      "import": "./dist/poodle/index.js",
+      "default": "./dist/poodle/index.js"
     },
     "./poodle/binding": {
-      "types": "./src/poodle/binding.ts",
-      "svelte": "./src/poodle/binding.ts",
-      "import": "./src/poodle/binding.ts",
-      "default": "./src/poodle/binding.ts"
+      "types": "./dist/poodle/binding.d.ts",
+      "svelte": "./dist/poodle/binding.js",
+      "import": "./dist/poodle/binding.js",
+      "default": "./dist/poodle/binding.js"
     },
     "./poodle/transfer": {
-      "types": "./src/poodle/transfer.ts",
-      "svelte": "./src/poodle/transfer.ts",
-      "import": "./src/poodle/transfer.ts",
-      "default": "./src/poodle/transfer.ts"
+      "types": "./dist/poodle/transfer.d.ts",
+      "svelte": "./dist/poodle/transfer.js",
+      "import": "./dist/poodle/transfer.js",
+      "default": "./dist/poodle/transfer.js"
     },
     "./settings/poodle": {
-      "types": "./src/settings/poodle.ts",
-      "svelte": "./src/settings/poodle.ts",
-      "import": "./src/settings/poodle.ts",
-      "default": "./src/settings/poodle.ts"
+      "types": "./dist/settings/poodle.d.ts",
+      "svelte": "./dist/settings/poodle.js",
+      "import": "./dist/settings/poodle.js",
+      "default": "./dist/settings/poodle.js"
     },
     "./settings/svelte": {
-      "types": "./src/settings/svelte.ts",
-      "svelte": "./src/settings/svelte.ts",
-      "import": "./src/settings/svelte.ts",
-      "default": "./src/settings/svelte.ts"
+      "types": "./dist/settings/svelte.d.ts",
+      "svelte": "./dist/settings/svelte.js",
+      "import": "./dist/settings/svelte.js",
+      "default": "./dist/settings/svelte.js"
     },
     "./surface-transfer": {
-      "types": "./src/bindings/surface-transfer.svelte.ts",
-      "svelte": "./src/bindings/surface-transfer.svelte.ts",
-      "import": "./src/bindings/surface-transfer.svelte.ts",
-      "default": "./src/bindings/surface-transfer.svelte.ts"
+      "types": "./dist/bindings/surface-transfer.svelte.d.ts",
+      "svelte": "./dist/bindings/surface-transfer.svelte.js",
+      "import": "./dist/bindings/surface-transfer.svelte.js",
+      "default": "./dist/bindings/surface-transfer.svelte.js"
     },
     "./surfaces": {
-      "types": "./src/bindings/surfaces.svelte.ts",
-      "svelte": "./src/bindings/surfaces.svelte.ts",
-      "import": "./src/bindings/surfaces.svelte.ts",
-      "default": "./src/bindings/surfaces.svelte.ts"
+      "types": "./dist/bindings/surfaces.svelte.d.ts",
+      "svelte": "./dist/bindings/surfaces.svelte.js",
+      "import": "./dist/bindings/surfaces.svelte.js",
+      "default": "./dist/bindings/surfaces.svelte.js"
     },
     "./transfer": {
-      "types": "./src/bindings/transfer.svelte.ts",
-      "svelte": "./src/bindings/transfer.svelte.ts",
-      "import": "./src/bindings/transfer.svelte.ts",
-      "default": "./src/bindings/transfer.svelte.ts"
+      "types": "./dist/bindings/transfer.svelte.d.ts",
+      "svelte": "./dist/bindings/transfer.svelte.js",
+      "import": "./dist/bindings/transfer.svelte.js",
+      "default": "./dist/bindings/transfer.svelte.js"
     },
     "./update/poodle": {
-      "types": "./src/update/poodle.ts",
-      "svelte": "./src/update/poodle.ts",
-      "import": "./src/update/poodle.ts",
-      "default": "./src/update/poodle.ts"
+      "types": "./dist/update/poodle.d.ts",
+      "svelte": "./dist/update/poodle.js",
+      "import": "./dist/update/poodle.js",
+      "default": "./dist/update/poodle.js"
     }
   },
   "files": [
-    "src",
+    "dist",
     "README.md",
     "LICENSE"
   ],
+  "scripts": {
+    "prepack": "bun ../../scripts/build-packages.ts longhorn-poodle-svelte"
+  },
   "peerDependencies": {
     "@inflatable-cookie/longhorn": "0.7.0",
     "@inflatable-cookie/poodle-core": ">=0.5.0 <0.6",

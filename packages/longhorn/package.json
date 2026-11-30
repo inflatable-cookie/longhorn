@@ -11,187 +11,190 @@
   "type": "module",
   "exports": {
     "./agent-control": {
-      "types": "./src/agent-control/index.ts",
-      "import": "./src/agent-control/index.ts",
-      "default": "./src/agent-control/index.ts"
+      "types": "./dist/agent-control/index.d.ts",
+      "import": "./dist/agent-control/index.js",
+      "default": "./dist/agent-control/index.js"
     },
     "./bridge": {
-      "types": "./src/bridge/index.ts",
-      "import": "./src/bridge/index.ts",
-      "default": "./src/bridge/index.ts"
+      "types": "./dist/bridge/index.d.ts",
+      "import": "./dist/bridge/index.js",
+      "default": "./dist/bridge/index.js"
     },
     "./bridge/protocol": {
-      "types": "./src/bridge/generated/protocol.ts",
-      "import": "./src/bridge/generated/protocol.ts",
-      "default": "./src/bridge/generated/protocol.ts"
+      "types": "./dist/bridge/generated/protocol.d.ts",
+      "import": "./dist/bridge/generated/protocol.js",
+      "default": "./dist/bridge/generated/protocol.js"
     },
     "./bridge/stream": {
-      "types": "./src/bridge/stream.ts",
-      "import": "./src/bridge/stream.ts",
-      "default": "./src/bridge/stream.ts"
+      "types": "./dist/bridge/stream.d.ts",
+      "import": "./dist/bridge/stream.js",
+      "default": "./dist/bridge/stream.js"
     },
     "./bridge/supervision": {
-      "types": "./src/bridge/supervision.ts",
-      "import": "./src/bridge/supervision.ts",
-      "default": "./src/bridge/supervision.ts"
+      "types": "./dist/bridge/supervision.d.ts",
+      "import": "./dist/bridge/supervision.js",
+      "default": "./dist/bridge/supervision.js"
     },
     "./commands": {
-      "types": "./src/commands/index.ts",
-      "import": "./src/commands/index.ts",
-      "default": "./src/commands/index.ts"
+      "types": "./dist/commands/index.d.ts",
+      "import": "./dist/commands/index.js",
+      "default": "./dist/commands/index.js"
     },
     "./commands/protocol": {
-      "types": "./src/commands/generated/protocol.ts",
-      "import": "./src/commands/generated/protocol.ts",
-      "default": "./src/commands/generated/protocol.ts"
+      "types": "./dist/commands/generated/protocol.d.ts",
+      "import": "./dist/commands/generated/protocol.js",
+      "default": "./dist/commands/generated/protocol.js"
     },
     "./config": {
-      "types": "./src/config/index.ts",
-      "import": "./src/config/index.ts",
-      "default": "./src/config/index.ts"
+      "types": "./dist/config/index.d.ts",
+      "import": "./dist/config/index.js",
+      "default": "./dist/config/index.js"
     },
     "./config/protocol": {
-      "types": "./src/config/generated/protocol.ts",
-      "import": "./src/config/generated/protocol.ts",
-      "default": "./src/config/generated/protocol.ts"
+      "types": "./dist/config/generated/protocol.d.ts",
+      "import": "./dist/config/generated/protocol.js",
+      "default": "./dist/config/generated/protocol.js"
     },
     "./core": {
-      "types": "./src/core/index.ts",
-      "import": "./src/core/index.ts",
-      "default": "./src/core/index.ts"
+      "types": "./dist/core/index.d.ts",
+      "import": "./dist/core/index.js",
+      "default": "./dist/core/index.js"
     },
     "./history": {
-      "types": "./src/history/index.ts",
-      "import": "./src/history/index.ts",
-      "default": "./src/history/index.ts"
+      "types": "./dist/history/index.d.ts",
+      "import": "./dist/history/index.js",
+      "default": "./dist/history/index.js"
     },
     "./history-tree": {
-      "types": "./src/history-tree/index.ts",
-      "import": "./src/history-tree/index.ts",
-      "default": "./src/history-tree/index.ts"
+      "types": "./dist/history-tree/index.d.ts",
+      "import": "./dist/history-tree/index.js",
+      "default": "./dist/history-tree/index.js"
     },
     "./history-tree/protocol": {
-      "types": "./src/history-tree/generated/protocol.ts",
-      "import": "./src/history-tree/generated/protocol.ts",
-      "default": "./src/history-tree/generated/protocol.ts"
+      "types": "./dist/history-tree/generated/protocol.d.ts",
+      "import": "./dist/history-tree/generated/protocol.js",
+      "default": "./dist/history-tree/generated/protocol.js"
     },
     "./history/protocol": {
-      "types": "./src/history/generated/protocol.ts",
-      "import": "./src/history/generated/protocol.ts",
-      "default": "./src/history/generated/protocol.ts"
+      "types": "./dist/history/generated/protocol.d.ts",
+      "import": "./dist/history/generated/protocol.js",
+      "default": "./dist/history/generated/protocol.js"
     },
     "./layout": {
-      "types": "./src/layout/index.ts",
-      "import": "./src/layout/index.ts",
-      "default": "./src/layout/index.ts"
+      "types": "./dist/layout/index.d.ts",
+      "import": "./dist/layout/index.js",
+      "default": "./dist/layout/index.js"
     },
     "./layout/protocol": {
-      "types": "./src/layout/generated/protocol.ts",
-      "import": "./src/layout/generated/protocol.ts",
-      "default": "./src/layout/generated/protocol.ts"
+      "types": "./dist/layout/generated/protocol.d.ts",
+      "import": "./dist/layout/generated/protocol.js",
+      "default": "./dist/layout/generated/protocol.js"
     },
     "./licence": {
-      "types": "./src/licence/index.ts",
-      "import": "./src/licence/index.ts",
-      "default": "./src/licence/index.ts"
+      "types": "./dist/licence/index.d.ts",
+      "import": "./dist/licence/index.js",
+      "default": "./dist/licence/index.js"
     },
     "./licence/protocol": {
-      "types": "./src/licence/generated/protocol.ts",
-      "import": "./src/licence/generated/protocol.ts",
-      "default": "./src/licence/generated/protocol.ts"
+      "types": "./dist/licence/generated/protocol.d.ts",
+      "import": "./dist/licence/generated/protocol.js",
+      "default": "./dist/licence/generated/protocol.js"
     },
     "./native-content": {
-      "types": "./src/native-content/index.ts",
-      "import": "./src/native-content/index.ts",
-      "default": "./src/native-content/index.ts"
+      "types": "./dist/native-content/index.d.ts",
+      "import": "./dist/native-content/index.js",
+      "default": "./dist/native-content/index.js"
     },
     "./native-content/protocol": {
-      "types": "./src/native-content/generated/protocol.ts",
-      "import": "./src/native-content/generated/protocol.ts",
-      "default": "./src/native-content/generated/protocol.ts"
+      "types": "./dist/native-content/generated/protocol.d.ts",
+      "import": "./dist/native-content/generated/protocol.js",
+      "default": "./dist/native-content/generated/protocol.js"
     },
     "./notifications": {
-      "types": "./src/notifications/index.ts",
-      "import": "./src/notifications/index.ts",
-      "default": "./src/notifications/index.ts"
+      "types": "./dist/notifications/index.d.ts",
+      "import": "./dist/notifications/index.js",
+      "default": "./dist/notifications/index.js"
     },
     "./notifications/protocol": {
-      "types": "./src/notifications/generated/protocol.ts",
-      "import": "./src/notifications/generated/protocol.ts",
-      "default": "./src/notifications/generated/protocol.ts"
+      "types": "./dist/notifications/generated/protocol.d.ts",
+      "import": "./dist/notifications/generated/protocol.js",
+      "default": "./dist/notifications/generated/protocol.js"
     },
     "./operation": {
-      "types": "./src/operation/index.ts",
-      "import": "./src/operation/index.ts",
-      "default": "./src/operation/index.ts"
+      "types": "./dist/operation/index.d.ts",
+      "import": "./dist/operation/index.js",
+      "default": "./dist/operation/index.js"
     },
     "./operation/bridge": {
-      "types": "./src/operation/bridge.ts",
-      "import": "./src/operation/bridge.ts",
-      "default": "./src/operation/bridge.ts"
+      "types": "./dist/operation/bridge.d.ts",
+      "import": "./dist/operation/bridge.js",
+      "default": "./dist/operation/bridge.js"
     },
     "./operation/protocol": {
-      "types": "./src/operation/generated/protocol.ts",
-      "import": "./src/operation/generated/protocol.ts",
-      "default": "./src/operation/generated/protocol.ts"
+      "types": "./dist/operation/generated/protocol.d.ts",
+      "import": "./dist/operation/generated/protocol.js",
+      "default": "./dist/operation/generated/protocol.js"
     },
     "./package.json": "./package.json",
     "./settings": {
-      "types": "./src/settings/index.ts",
-      "import": "./src/settings/index.ts",
-      "default": "./src/settings/index.ts"
+      "types": "./dist/settings/index.d.ts",
+      "import": "./dist/settings/index.js",
+      "default": "./dist/settings/index.js"
     },
     "./settings/protocol": {
-      "types": "./src/settings/generated/protocol.ts",
-      "import": "./src/settings/generated/protocol.ts",
-      "default": "./src/settings/generated/protocol.ts"
+      "types": "./dist/settings/generated/protocol.d.ts",
+      "import": "./dist/settings/generated/protocol.js",
+      "default": "./dist/settings/generated/protocol.js"
     },
     "./surface-transfer": {
-      "types": "./src/surface-transfer/index.ts",
-      "import": "./src/surface-transfer/index.ts",
-      "default": "./src/surface-transfer/index.ts"
+      "types": "./dist/surface-transfer/index.d.ts",
+      "import": "./dist/surface-transfer/index.js",
+      "default": "./dist/surface-transfer/index.js"
     },
     "./surface-transfer/protocol": {
-      "types": "./src/surface-transfer/generated/protocol.ts",
-      "import": "./src/surface-transfer/generated/protocol.ts",
-      "default": "./src/surface-transfer/generated/protocol.ts"
+      "types": "./dist/surface-transfer/generated/protocol.d.ts",
+      "import": "./dist/surface-transfer/generated/protocol.js",
+      "default": "./dist/surface-transfer/generated/protocol.js"
     },
     "./surfaces": {
-      "types": "./src/surfaces/index.ts",
-      "import": "./src/surfaces/index.ts",
-      "default": "./src/surfaces/index.ts"
+      "types": "./dist/surfaces/index.d.ts",
+      "import": "./dist/surfaces/index.js",
+      "default": "./dist/surfaces/index.js"
     },
     "./surfaces/protocol": {
-      "types": "./src/surfaces/generated/protocol.ts",
-      "import": "./src/surfaces/generated/protocol.ts",
-      "default": "./src/surfaces/generated/protocol.ts"
+      "types": "./dist/surfaces/generated/protocol.d.ts",
+      "import": "./dist/surfaces/generated/protocol.js",
+      "default": "./dist/surfaces/generated/protocol.js"
     },
     "./transfer": {
-      "types": "./src/transfer/index.ts",
-      "import": "./src/transfer/index.ts",
-      "default": "./src/transfer/index.ts"
+      "types": "./dist/transfer/index.d.ts",
+      "import": "./dist/transfer/index.js",
+      "default": "./dist/transfer/index.js"
     },
     "./transfer/protocol": {
-      "types": "./src/transfer/generated/protocol.ts",
-      "import": "./src/transfer/generated/protocol.ts",
-      "default": "./src/transfer/generated/protocol.ts"
+      "types": "./dist/transfer/generated/protocol.d.ts",
+      "import": "./dist/transfer/generated/protocol.js",
+      "default": "./dist/transfer/generated/protocol.js"
     },
     "./update": {
-      "types": "./src/update/index.ts",
-      "import": "./src/update/index.ts",
-      "default": "./src/update/index.ts"
+      "types": "./dist/update/index.d.ts",
+      "import": "./dist/update/index.js",
+      "default": "./dist/update/index.js"
     },
     "./update/protocol": {
-      "types": "./src/update/generated/protocol.ts",
-      "import": "./src/update/generated/protocol.ts",
-      "default": "./src/update/generated/protocol.ts"
+      "types": "./dist/update/generated/protocol.d.ts",
+      "import": "./dist/update/generated/protocol.js",
+      "default": "./dist/update/generated/protocol.js"
     }
   },
   "files": [
-    "src",
+    "dist",
     "README.md",
     "LICENSE"
   ],
+  "scripts": {
+    "prepack": "bun ../../scripts/build-packages.ts longhorn"
+  },
   "sideEffects": false,
   "publishConfig": {
     "access": "public"

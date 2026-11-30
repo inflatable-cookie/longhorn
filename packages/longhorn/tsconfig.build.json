@@ -1,0 +1,19 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "allowImportingTsExtensions": false,
+    "declaration": true,
+    "noEmit": false,
+    "noEmitOnError": true,
+    "outDir": "dist",
+    // Only this package's own specifiers map back to source.
+    "paths": {
+      "@inflatable-cookie/longhorn/*/protocol": ["./src/*/generated/protocol.ts"],
+      "@inflatable-cookie/longhorn/*": ["./src/*/index.ts", "./src/*.ts"]
+    },
+    "rewriteRelativeImportExtensions": true,
+    "rootDir": "src",
+    "types": []
+  },
+  "include": ["src/**/*.ts"]
+}

@@ -159,7 +159,7 @@ async function packTypescriptArtifacts(): Promise<{
   const paths = new Map<string, string>();
   for (const [name, directory] of packages) {
     await run(
-      ["bun", "pm", "pack", "--destination", typescriptArtifactRoot, "--ignore-scripts", "--quiet"],
+      ["bun", "pm", "pack", "--destination", typescriptArtifactRoot, "--quiet"],
       join(repoRoot, "packages", directory),
     );
     const path = join(
@@ -218,7 +218,7 @@ async function inspectNpmArtifact(name: string, path: string): Promise<void> {
   );
   await mkdir(extractRoot);
   await run(["tar", "-xzf", path, "-C", extractRoot], typescriptArtifactRoot);
-  const source = await readSourceTree(join(extractRoot, "package", "src"));
+  const source = await readSourceTree(join(extractRoot, "package", "dist"));
   for (const marker of ["PulseMutation", "PulseHistoryMutation", "loophole.pulse-proof"]) {
     if (source.includes(marker)) {
       throw new Error(`${name} artifact contains donor payload marker ${marker}`);
@@ -522,7 +522,7 @@ function canonical(value: unknown): unknown {
 
 async function readSourceTree(root: string): Promise<string> {
   const files = (await readdir(root, { recursive: true }))
-    .filter((path) => /\.(rs|ts|svelte)$/.test(path))
+    .filter((path) => /\.(rs|ts|js|svelte)$/.test(path))
     .sort();
   return (await Promise.all(files.map((path) => readFile(join(root, path), "utf8")))).join("\n");
 }

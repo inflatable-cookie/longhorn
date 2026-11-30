@@ -9,70 +9,73 @@
   },
   "homepage": "https://github.com/inflatable-cookie/longhorn#readme",
   "type": "module",
-  "types": "./src/transport/index.ts",
+  "types": "./dist/transport/index.d.ts",
   "exports": {
     ".": {
-      "types": "./src/transport/index.ts",
-      "import": "./src/transport/index.ts",
-      "default": "./src/transport/index.ts"
+      "types": "./dist/transport/index.d.ts",
+      "import": "./dist/transport/index.js",
+      "default": "./dist/transport/index.js"
     },
     "./bridge": {
-      "types": "./src/bridge.ts",
-      "import": "./src/bridge.ts",
-      "default": "./src/bridge.ts"
+      "types": "./dist/bridge.d.ts",
+      "import": "./dist/bridge.js",
+      "default": "./dist/bridge.js"
     },
     "./bridge-events": {
-      "types": "./src/bridge-events.ts",
-      "import": "./src/bridge-events.ts",
-      "default": "./src/bridge-events.ts"
+      "types": "./dist/bridge-events.d.ts",
+      "import": "./dist/bridge-events.js",
+      "default": "./dist/bridge-events.js"
     },
     "./events": {
-      "types": "./src/transport/events.ts",
-      "import": "./src/transport/events.ts",
-      "default": "./src/transport/events.ts"
+      "types": "./dist/transport/events.d.ts",
+      "import": "./dist/transport/events.js",
+      "default": "./dist/transport/events.js"
     },
     "./history": {
-      "types": "./src/history.ts",
-      "import": "./src/history.ts",
-      "default": "./src/history.ts"
+      "types": "./dist/history.d.ts",
+      "import": "./dist/history.js",
+      "default": "./dist/history.js"
     },
     "./history-tree": {
-      "types": "./src/history-tree.ts",
-      "import": "./src/history-tree.ts",
-      "default": "./src/history-tree.ts"
+      "types": "./dist/history-tree.d.ts",
+      "import": "./dist/history-tree.js",
+      "default": "./dist/history-tree.js"
     },
     "./licence": {
-      "types": "./src/licence.ts",
-      "import": "./src/licence.ts",
-      "default": "./src/licence.ts"
+      "types": "./dist/licence.d.ts",
+      "import": "./dist/licence.js",
+      "default": "./dist/licence.js"
     },
     "./native-content": {
-      "types": "./src/native-content.ts",
-      "import": "./src/native-content.ts",
-      "default": "./src/native-content.ts"
+      "types": "./dist/native-content.d.ts",
+      "import": "./dist/native-content.js",
+      "default": "./dist/native-content.js"
     },
     "./notifications": {
-      "types": "./src/notifications.ts",
-      "import": "./src/notifications.ts",
-      "default": "./src/notifications.ts"
+      "types": "./dist/notifications.d.ts",
+      "import": "./dist/notifications.js",
+      "default": "./dist/notifications.js"
     },
     "./operation": {
-      "types": "./src/operation.ts",
-      "import": "./src/operation.ts",
-      "default": "./src/operation.ts"
+      "types": "./dist/operation.d.ts",
+      "import": "./dist/operation.js",
+      "default": "./dist/operation.js"
     },
     "./package.json": "./package.json",
     "./update": {
-      "types": "./src/update.ts",
-      "import": "./src/update.ts",
-      "default": "./src/update.ts"
+      "types": "./dist/update.d.ts",
+      "import": "./dist/update.js",
+      "default": "./dist/update.js"
     }
   },
   "files": [
-    "src",
+    "dist",
     "README.md",
     "LICENSE"
   ],
+  "scripts": {
+    "prepack": "bun ../../scripts/build-packages.ts longhorn-tauri"
+  },
   "peerDependencies": {
     "@inflatable-cookie/longhorn": "0.7.0",
     "@tauri-apps/api": "^2.13.0"

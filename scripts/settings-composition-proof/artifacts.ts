@@ -42,7 +42,7 @@ export async function packTypescriptArtifacts(
   const identities = [];
   for (const [name, directory] of typescriptPackages) {
     await run(
-      ["bun", "pm", "pack", "--destination", artifactRoot, "--ignore-scripts", "--quiet"],
+      ["bun", "pm", "pack", "--destination", artifactRoot, "--quiet"],
       join(repoRoot, "packages", directory),
     );
     const path = join(

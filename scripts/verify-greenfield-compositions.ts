@@ -509,7 +509,7 @@ async function packPackages(
   for (const [name, directory] of packages) {
     try {
       await run(
-        [...bunCommand, "pm", "pack", "--destination", destination, "--ignore-scripts", "--quiet"],
+        [...bunCommand, "pm", "pack", "--destination", destination, "--quiet"],
         join(root, directory),
       );
     } catch (error) {
