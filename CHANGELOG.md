@@ -6,6 +6,11 @@ crates by git tag and the packages by version.
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-11-30
+
+### Fixed
+- Longhorn 0.7.1 npm packages publish compiled JavaScript and `.d.ts` declarations from `dist/` instead of raw TypeScript, so the Vite dev server can pre-bundle them. Rune modules ship as `.svelte.js`, and export subpaths, names and types are unchanged. A sibling path or `file:` directory source now needs `effigy build:packages` in the Longhorn checkout.
+
 ## [0.7.0] - 2026-11-29
 
 ### Added

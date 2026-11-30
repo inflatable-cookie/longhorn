@@ -2995,7 +2995,7 @@ dependencies = [
 
 [[package]]
 name = "longhorn-config"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "cap-std",
  "fs4",
@@ -3010,14 +3010,14 @@ dependencies = [
 
 [[package]]
 name = "longhorn-core"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "longhorn-display"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "longhorn-core",
  "serde",
@@ -3025,7 +3025,7 @@ dependencies = [
 
 [[package]]
 name = "longhorn-gpui-windowing"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "longhorn-core",
  "longhorn-display",
@@ -3059,7 +3059,7 @@ dependencies = [
 
 [[package]]
 name = "longhorn-licence"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "base64",
  "ed25519-dalek",
@@ -3073,7 +3073,7 @@ dependencies = [
 
 [[package]]
 name = "longhorn-notifications"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "longhorn-core",
  "serde",
@@ -3081,7 +3081,7 @@ dependencies = [
 
 [[package]]
 name = "longhorn-operation"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "longhorn-core",
  "serde",
@@ -3089,7 +3089,7 @@ dependencies = [
 
 [[package]]
 name = "longhorn-poodle"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "longhorn-config",
  "longhorn-core",
@@ -3104,11 +3104,11 @@ dependencies = [
 
 [[package]]
 name = "longhorn-redact"
-version = "0.7.0"
+version = "0.7.1"
 
 [[package]]
 name = "longhorn-settings"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "longhorn-core",
  "serde",
@@ -3118,7 +3118,7 @@ dependencies = [
 
 [[package]]
 name = "longhorn-storage-layout"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "longhorn-core",
  "serde",
@@ -3128,7 +3128,7 @@ dependencies = [
 
 [[package]]
 name = "longhorn-surfaces"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "longhorn-core",
  "serde",
@@ -3136,7 +3136,7 @@ dependencies = [
 
 [[package]]
 name = "longhorn-surfaces-config"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "longhorn-config",
  "longhorn-core",
@@ -3147,7 +3147,7 @@ dependencies = [
 
 [[package]]
 name = "longhorn-transfer"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "longhorn-config",
  "longhorn-core",
@@ -3158,7 +3158,7 @@ dependencies = [
 
 [[package]]
 name = "longhorn-update"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "longhorn-core",
  "longhorn-redact",
@@ -3171,11 +3171,11 @@ dependencies = [
 
 [[package]]
 name = "longhorn-url"
-version = "0.7.0"
+version = "0.7.1"
 
 [[package]]
 name = "longhorn-windowing"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "longhorn-core",
  "longhorn-display",
