@@ -33,6 +33,11 @@ through `scripts/private-cargo.sh`. It drops an inherited `CARGO_TARGET_DIR` so
 a checkout-level route cannot be moved off the pool. A failed member is included
 in the summary.
 
+`build-packages.ts` compiles the npm packages into `packages/*/dist/`; each
+package's `prepack` runs it, so proofs pack without `--ignore-scripts`.
+`package-layout.ts` owns the mapping between export targets and sources, and
+`check:packages` (`verify-package-contents.ts`) checks the packed tarballs.
+
 Artifact consumer stages install packed Longhorn tarballs with a private Bun
 cache. Exact consumer pins stay exact; other third-party versions use the root
 `bun.lock`. A staged version newer than the root lock fails the proof. The

@@ -2,7 +2,7 @@
 
 Status: promoted  
 Owner: Tom  
-Updated: 2026-11-25
+Updated: 2026-11-30
 Contract: `../contracts/012-distribution-and-compatibility.md`
 
 ## Repository Shape
@@ -106,8 +106,8 @@ protocols with Rust-produced golden fixtures.
 
 ## TypeScript Packages
 
-The three npm packages group exports by peer requirement. Contract 012
-explains the package boundaries. See the
+The three npm packages group exports by peer requirement and publish compiled
+output. Contract 012 explains the package boundaries and published form. See the
 [release contract](../contracts/release.md) for distribution.
 
 ### `@inflatable-cookie/longhorn` — no peers

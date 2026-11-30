@@ -3,6 +3,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 import { longhornVersion } from "../../../scripts/longhorn-version.ts";
+import { sourceForTarget } from "../../../scripts/package-layout.ts";
 
 const packageRoot = new URL("../", import.meta.url);
 const metadata = JSON.parse(readFileSync(new URL("package.json", packageRoot), "utf8")) as Record<
@@ -29,12 +30,13 @@ describe("@inflatable-cookie/longhorn-tauri package boundary", () => {
     });
   });
 
-  test("every export target resolves", () => {
+  test("every export target has a source", () => {
     const exports = metadata.exports as Record<string, string | Record<string, string>>;
     for (const target of Object.values(exports)) {
       const paths = typeof target === "string" ? [target] : Object.values(target);
       for (const path of paths) {
-        expect(existsSync(new URL(path, packageRoot))).toBeTrue();
+        // Targets name built output; `check:packages` proves the tarball.
+        expect(existsSync(new URL(sourceForTarget(path), packageRoot))).toBeTrue();
       }
     }
   });

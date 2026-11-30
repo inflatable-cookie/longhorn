@@ -7,6 +7,15 @@ take them by git tag, so the Rust half of a release is the tag itself.
 Tom approves each release. What a candidate must prove is owned by
 [contract 012](012-distribution-and-compatibility.md#release-evidence).
 
+## Published form
+
+The npm tarballs carry compiled `dist/` output
+([contract 012](012-distribution-and-compatibility.md#published-form)). Each
+package's `prepack` builds it, including during `npm pack` and `npm publish` in
+the release run. Never pack or publish with `--ignore-scripts`: the build is
+skipped and the tarball lacks current output. `effigy check:packages`, part of
+`effigy qa`, checks the three tarballs.
+
 ## Version source
 
 The version lives in `Cargo.toml` `workspace.package.version`. Proofs and

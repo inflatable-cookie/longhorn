@@ -15,6 +15,11 @@
 /node_modules/
 **/node_modules/
 
+# Built npm package output (`effigy build:packages`) and its staging trees.
+packages/*/dist/
+packages/*/.build-*/
+packages/*/.svelte-kit/
+
 # Consumer-specific evidence for third-party products (Card 167).
 private/
 release-artifacts/

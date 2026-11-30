@@ -1,5 +1,28 @@
+import { readFileSync } from "node:fs";
+
 import { parse } from "svelte/compiler";
 import type { KnipConfig } from "knip";
+
+import { exportTargets, sourceForTarget } from "./scripts/package-layout.ts";
+import type { PackageDirectory } from "./scripts/package-layout.ts";
+
+/** The export maps name built output, so each package's public entry points are
+ * the sources those targets compile from. */
+function publicSources(directory: PackageDirectory): Array<string> {
+  const manifest: unknown = JSON.parse(
+    readFileSync(new URL(`./packages/${directory}/package.json`, import.meta.url), "utf8"),
+  );
+  if (manifest === null || typeof manifest !== "object" || !("exports" in manifest)) {
+    throw new Error(`packages/${directory} declares no exports`);
+  }
+  return [
+    ...new Set(
+      exportTargets(manifest)
+        .filter((target) => target !== "./package.json")
+        .map((target) => sourceForTarget(target).slice("./".length)),
+    ),
+  ];
+}
 
 export default {
   compilers: {
@@ -32,7 +55,7 @@ export default {
     ".": {
       entry: [
         "svelte.config.mjs",
-        "scripts/{agent-control-shim,check-*,fmt-rust,generate-*,install-agent-control-skill,proof-artifacts,release-bump,sync-prototype-locks,test-count,variant-keys-lint,verify-*}.ts",
+        "scripts/{agent-control-shim,build-packages,check-*,fmt-rust,generate-*,install-agent-control-skill,proof-artifacts,release-bump,sync-prototype-locks,test-count,variant-keys-lint,verify-*}.ts",
         "scripts/**/*.test.ts",
         "examples/agent-control-proof/*.ts",
         "examples/bridge-topology-proof/*.ts",
@@ -47,13 +70,15 @@ export default {
       ignoreDependencies: [
         "@inflatable-cookie/poodle-core",
         "@inflatable-cookie/poodle-svelte",
+        // `scripts/build-packages.ts` runs its binary by name.
+        "@sveltejs/package",
         "@testing-library/jest-dom",
         "oxfmt",
         "svelte-check",
       ],
     },
     "packages/longhorn": {
-      entry: ["tests/**/*.test.ts", "src/agent-control/inject.ts"],
+      entry: [...publicSources("longhorn"), "tests/**/*.test.ts", "src/agent-control/inject.ts"],
       project: ["src/**/*.{ts,svelte}", "tests/**/*.{ts,svelte}"],
       ignoreIssues: {
         // Generated domains share an output shape even when a map is empty.
@@ -63,11 +88,11 @@ export default {
       },
     },
     "packages/longhorn-tauri": {
-      entry: ["tests/**/*.test.ts"],
+      entry: [...publicSources("longhorn-tauri"), "tests/**/*.test.ts"],
       project: ["src/**/*.{ts,svelte}", "tests/**/*.{ts,svelte}"],
     },
     "packages/longhorn-poodle-svelte": {
-      entry: ["tests/**/*.test.ts"],
+      entry: [...publicSources("longhorn-poodle-svelte"), "tests/**/*.test.ts"],
       project: ["src/**/*.{ts,svelte}", "tests/**/*.{ts,svelte}"],
       ignoreIssues: {
         // Poodle is required for Poodle subpaths only, so its peers stay optional.

@@ -2,7 +2,7 @@
 
 Status: active compiled boundary
 Owner: Tom
-Updated: 2026-11-29
+Updated: 2026-11-30
 Architecture: `../architecture/package-topology.md`
 
 ## Boundary
@@ -63,6 +63,29 @@ policy remain consumer-owned.
   `0.1.0` (g02.014); consumers migrate to the published versions at their next
   uptake.
 
+## Published Form
+
+From the release after `0.7.0`, each npm package publishes compiled output
+from `dist/`, and no TypeScript source. `0.7.0` and earlier publish raw `.ts`,
+which Vite's dependency optimiser cannot read.
+
+- Modules ship as ES module `.js` with `.d.ts` declarations. Rune modules stay
+  `.svelte.js`, and components ship as `.svelte`, so a consumer's Svelte
+  compiler processes both.
+- Every `exports` condition and the `types` field name a file under `dist/`.
+  A change of form keeps the subpaths and the exported names and types.
+- `@sveltejs/package` builds the package that has Svelte sources; `tsc` builds
+  the other two. Each package's `prepack` runs
+  `scripts/build-packages.ts`, so every pack and publish route builds first.
+- `check:packages` deletes `dist/`, packs all three, and fails on raw
+  TypeScript, a file outside `dist/`, a missing export target, or an unbuilt
+  source.
+- Inside this repository the same specifiers resolve to source through the
+  `paths` in `tsconfig.base.json`, so tests and type checks need no build.
+- A consumer on a sibling path or `file:` directory source runs
+  `effigy build:packages` in the Longhorn checkout after each change. Longhorn
+  commits no build output.
+
 ## Dependency Discipline
 
 - Pure domain packages cannot depend on Tauri, Svelte, Poodle, or a consumer.
@@ -111,7 +134,8 @@ policy remain consumer-owned.
   [release contract](release.md) owns distribution. Poodle 0.4.2 satisfied
   the public-peer precondition and ended the linked-Poodle exemption.
 - Private consumer repos may merge explicit sibling path or `file:` sources.
-  Each adopted graph records the exact clean Longhorn and Poodle commits.
+  Each adopted graph records the exact clean Longhorn and Poodle commits, and
+  builds the Longhorn packages ([Published Form](#published-form)).
 - Moving branch references and unrecorded dirty sources are not valid pins.
 - Every source-linked graph also passes an isolated install from produced
   artifacts. Source aliases, private DOM selectors, and unpacked sibling

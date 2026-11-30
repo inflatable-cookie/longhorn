@@ -36,7 +36,7 @@ export async function packTypescriptArtifacts(repoRoot: string, artifactRoot: st
   const identities: Array<ArtifactIdentity> = [];
   for (const [name, directory] of typescriptPackages) {
     await run(
-      ["bun", "pm", "pack", "--destination", artifactRoot, "--ignore-scripts", "--quiet"],
+      ["bun", "pm", "pack", "--destination", artifactRoot, "--quiet"],
       join(repoRoot, "packages", directory),
     );
     const path = join(
@@ -79,7 +79,7 @@ async function inspectTypescriptArtifact(name: string, path: string, artifactRoo
   const extractRoot = join(artifactRoot, `inspect-${name.replace("@", "").replace("/", "-")}`);
   await mkdir(extractRoot);
   await run(["tar", "-xzf", path, "-C", extractRoot], artifactRoot);
-  const source = await readSourceTree(join(extractRoot, "package", "src"));
+  const source = await readSourceTree(join(extractRoot, "package", "dist"));
   for (const marker of ["PulseMutation", "PluginRecord", "ExportReport", "executeProductPayload"]) {
     if (source.includes(marker)) {
       throw new Error(`${name} contains donor payload marker ${marker}`);

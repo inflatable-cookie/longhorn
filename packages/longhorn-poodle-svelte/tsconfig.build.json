@@ -1,0 +1,22 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "allowImportingTsExtensions": false,
+    "declaration": true,
+    "noEmit": false,
+    // The framework resolves through its built declarations, as it does for a
+    // consumer. Only this package's own specifiers map back to source.
+    "paths": {
+      "@inflatable-cookie/longhorn-poodle-svelte": ["./src/bindings/index.ts"],
+      "@inflatable-cookie/longhorn-poodle-svelte/*": [
+        "./src/bindings/*.svelte.ts",
+        "./src/*.ts",
+        "./src/*/index.ts"
+      ]
+    },
+    "rewriteRelativeImportExtensions": true,
+    "rootDir": "src",
+    "types": []
+  },
+  "include": ["src/**/*.ts", "src/**/*.svelte"]
+}

@@ -74,7 +74,7 @@ try {
     const filename = `${name.replace("@", "").replace("/", "-")}-${LONGHORN_VERSION}.tgz`;
     const path = join(artifactRoot, filename);
     await run(
-      ["bun", "pm", "pack", "--destination", artifactRoot, "--ignore-scripts", "--quiet"],
+      ["bun", "pm", "pack", "--destination", artifactRoot, "--quiet"],
       join(repoRoot, "packages", directory),
     );
     artifactPaths.set(name, path);

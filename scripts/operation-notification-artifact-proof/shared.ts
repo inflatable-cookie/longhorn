@@ -22,7 +22,7 @@ function canonical(value: unknown): unknown {
 
 export async function readSourceTree(root: string): Promise<string> {
   const files = (await readdir(root, { recursive: true }))
-    .filter((path) => /\.(rs|ts|svelte)$/.test(path))
+    .filter((path) => /\.(rs|ts|js|svelte)$/.test(path))
     .sort();
   return (await Promise.all(files.map((path) => readFile(join(root, path), "utf8")))).join("\n");
 }

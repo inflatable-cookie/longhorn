@@ -98,11 +98,11 @@ test("checks longhorn-core for vocabulary but allows its credential field names"
 });
 
 const bridgeExportMap = {
-  "./bridge": "./src/bridge/index.ts",
-  "./bridge/protocol": "./src/bridge/protocol.ts",
-  "./bridge/stream": "./src/bridge/stream.ts",
-  "./bridge/supervision": "./src/bridge/supervision.ts",
-  "./core": "./src/core/index.ts",
+  "./bridge": "./dist/bridge/index.js",
+  "./bridge/protocol": "./dist/bridge/protocol.js",
+  "./bridge/stream": "./dist/bridge/stream.js",
+  "./bridge/supervision": "./dist/bridge/supervision.js",
+  "./core": "./dist/core/index.js",
 };
 const protocolSource = "export const BRIDGE_PROTOCOL_VERSION = 1 as const;";
 
@@ -122,7 +122,7 @@ test("the packed bridge exports must be exactly the declared ./bridge set", () =
   expect(() =>
     assertBridgeSurface(
       bridgePackageName,
-      { ...bridgeExportMap, "./bridge/internal": "./src/bridge/internal.ts" },
+      { ...bridgeExportMap, "./bridge/internal": "./dist/bridge/internal.js" },
       protocolSource,
     ),
   ).toThrow("bridge exports mismatch");

@@ -218,7 +218,7 @@ jobs:
               *longhorn-0.*)
                 # Generated from the Rust authority and committed. check:bindings
                 # proves they are current; this proves `files` carried them.
-                require "generated bindings" "^package/src/.*/generated/.*\.ts$" 25
+                require "generated bindings" "^package/dist/.*/generated/.*\.js$" 25
                 ;;
             esac
           done

@@ -12,6 +12,7 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 
 import { parseWorkspacePackageVersion } from "./longhorn-version.ts";
 import { rustCommand } from "./rust-command.ts";
+import { sourceForTarget } from "./package-layout.ts";
 
 const repoRoot = resolve(import.meta.dir, "..");
 const outputPath = join(repoRoot, "docs/reference/api-surface.md");
@@ -106,10 +107,12 @@ async function renderReference(): Promise<string> {
         typeof target === "string"
           ? target
           : (conditions.types ?? conditions.svelte ?? conditions.import ?? conditions.default);
-      if (typeof source !== "string" || !source.startsWith("./src/") || source.includes("../")) {
-        throw new Error(`${manifest.name} export ${subpath} escapes public source roots`);
+      if (typeof source !== "string") {
+        throw new Error(`${manifest.name} export ${subpath} names no target`);
       }
-      await access(join(dirname(manifestPath), source));
+      // `sourceForTarget` refuses anything outside the built output; the source
+      // it maps to must exist, so this check needs no build.
+      await access(join(dirname(manifestPath), sourceForTarget(source)));
       entrypoints.push(subpath === "." ? manifest.name : `${manifest.name}/${subpath.slice(2)}`);
     }
     typescriptPackages.push({

@@ -199,10 +199,7 @@ async function typecheckStage(pass: {
         readPackageIdentity(await readFile(join(repoRoot, directory, "package.json"), "utf8"))
           .version,
       );
-      await run(
-        ["bun", "pm", "pack", "--ignore-scripts", "--destination", stage],
-        join(repoRoot, directory),
-      );
+      await run(["bun", "pm", "pack", "--destination", stage], join(repoRoot, directory));
     }
     packs.clear();
     for (const entry of await readdir(stage)) {
@@ -355,25 +352,26 @@ async function typecheckStage(pass: {
       );
     }
 
-    // The packed adapter must carry its published surface. files = ["src", …]:
-    // if src ever drops out of the tarball, this install is not what consumers
-    // get and the typecheck below would pass against the wrong bytes.
+    // The packed adapter must carry its published surface. files = ["dist", …]:
+    // if the build ever drops out of the tarball, this install is not what
+    // consumers get and the typecheck below would pass against the wrong bytes.
     const packed = join(stage, "node_modules", ...ADAPTER.split("/"));
-    await stat(join(packed, "src", "bindings", "index.ts"));
+    await stat(join(packed, "dist", "bindings", "index.d.ts"));
 
-    // svelte-check refuses to look inside node_modules, so the .svelte half of
-    // the surface is typechecked from an unpacked copy of the same tarball. The
+    // svelte-check refuses to look inside node_modules, so the shipped .svelte
+    // components are typechecked from an unpacked copy of the same tarball. The
     // unpacked tree's imports of svelte and Poodle still resolve upward into the
     // stage's node_modules, so the registry install stays the only source of
-    // types for them. The tarball's own `*.svelte` ambient module would collide
-    // with the installed copy's, so the unpacked one is excluded.
+    // types for them.
     await mkdir(join(stage, "pack"));
     await run(["tar", "-xzf", packPath(stage, ADAPTER, packs, versions), "-C", "pack"], stage);
-    await stat(join(stage, "pack", "package", "src", "bindings", "index.ts"));
+    await stat(join(stage, "pack", "package", "dist", "bindings", "index.js"));
 
     // One module per exports entry, so the typecheck covers the exports map and
-    // the transitive graph behind every published subpath. `./package.json` is
-    // an export no module imports; it is verified separately.
+    // the declaration graph behind every published subpath. Each namespace must
+    // be typed: an `any` module would mean a shipped declaration did not
+    // resolve. `./package.json` is an export no module imports; it is verified
+    // separately.
     const exports = Object.keys(adapterManifest.exports ?? {}).filter(
       (key) => key !== "./package.json",
     );
@@ -381,7 +379,11 @@ async function typecheckStage(pass: {
       throw new Error("packed manifest does not export ./package.json");
     }
     const imports = [
-      ...exports.map((key) => `import "${ADAPTER}${key.slice(1)}";`),
+      "type Typed<T> = 0 extends 1 & T ? never : true;",
+      ...exports.flatMap((key, index) => [
+        `import * as adapter${index} from "${ADAPTER}${key.slice(1)}";`,
+        `export const typed${index}: Typed<typeof adapter${index}> = true;`,
+      ]),
       `import "${CORE}";`,
       `import "${SVELTE}";`,
       `import "svelte";`,
@@ -400,12 +402,14 @@ async function typecheckStage(pass: {
             // An export that resolves to nothing must fail, not be skipped.
             noUncheckedSideEffectImports: true,
             resolveJsonModule: true,
-            skipLibCheck: true,
+            // The adapter ships declarations, so they are the surface under
+            // check: skipping them would hide a broken one.
+            skipLibCheck: false,
             strict: true,
             target: "ES2022",
             verbatimModuleSyntax: true,
           },
-          include: ["imports.ts", "pack/package/src/**/*.ts", "pack/package/src/**/*.svelte"],
+          include: ["imports.ts", "pack/package/dist/**/*.d.ts", "pack/package/dist/**/*.svelte"],
         },
         null,
         2,

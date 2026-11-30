@@ -158,7 +158,19 @@ include = ["config/release.toml"]
   { task = "check:bun-deps" },
   "bun x knip",
 ]
-"check:packages" = "sh -c 'for d in packages/*/; do (cd \"$d\" && bun pm pack --dry-run --ignore-scripts >/dev/null) || exit 1; done'"
+# The npm packages publish compiled output from `dist/`. Each package's
+# `prepack` builds it, so packing never needs this selector first. Workspace
+# checks resolve to source and need no build.
+"build:packages" = [
+  { task = "check:bun-deps" },
+  "bun scripts/build-packages.ts",
+]
+# Deletes `dist/`, packs all three through `prepack`, and checks each tarball:
+# built output only, every export target present, no source file left unbuilt.
+"check:packages" = [
+  { task = "check:bun-deps" },
+  "bun scripts/verify-package-contents.ts",
+]
 # Contract 017 bundled local child-view source: the staged disposable native
 # consumer compiles (fmt + check) without running the application. Heavy:
 # the staged tauri stack compiles cold in a private workspace.
@@ -667,6 +679,9 @@ members = [
       "path:scripts/proof-install.ts",
       "path:scripts/proof-json.ts",
       "path:scripts/poodle-release.ts",
+      "path:scripts/build-packages.ts",
+      "path:scripts/package-layout.ts",
+      "path:tsconfig.base.json",
       "bun-package:@inflatable-cookie/longhorn",
       "path:packages/longhorn/**",
       "bun-package:@inflatable-cookie/longhorn-poodle-svelte",
@@ -681,6 +696,9 @@ members = [
       "path:scripts/proof-install.ts",
       "path:scripts/proof-json.ts",
       "path:scripts/poodle-release.ts",
+      "path:scripts/build-packages.ts",
+      "path:scripts/package-layout.ts",
+      "path:tsconfig.base.json",
       "bun-package:@inflatable-cookie/longhorn",
       "path:packages/longhorn/**",
       "bun-package:@inflatable-cookie/longhorn-poodle-svelte",
