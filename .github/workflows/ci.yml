@@ -53,7 +53,7 @@ jobs:
           bun-version: '1.4.5' # pinned: the version local qa runs
       - uses: inflatable-cookie/setup-effigy@987fd556617ea2c3e0ab5cef6b47b250817f50c8 # v1
         with:
-          version: '0.14.1'
+          version: '0.17.0'
       - name: Format
         run: effigy fmt:rust
       - name: Clippy
@@ -94,7 +94,7 @@ jobs:
           bun-version: '1.4.5' # pinned: the version local qa runs
       - uses: inflatable-cookie/setup-effigy@987fd556617ea2c3e0ab5cef6b47b250817f50c8 # v1
         with:
-          version: '0.14.1'
+          version: '0.17.0'
       - name: Floor lane
         run: effigy release:floor
 
@@ -115,7 +115,7 @@ jobs:
           bun-version: '1.4.5' # pinned: the version local qa runs
       - uses: inflatable-cookie/setup-effigy@987fd556617ea2c3e0ab5cef6b47b250817f50c8 # v1
         with:
-          version: '0.14.1'
+          version: '0.17.0'
       - run: bun install --frozen-lockfile
       - name: Type check every package
         run: effigy check:ts
@@ -146,6 +146,6 @@ jobs:
       - uses: Swatinem/rust-cache@49a0bdc70d2e1b713ca9e2869b211fcce03d3c1c # v2
       - uses: inflatable-cookie/setup-effigy@987fd556617ea2c3e0ab5cef6b47b250817f50c8 # v1
         with:
-          version: '0.14.1'
+          version: '0.17.0'
       - name: Consumable as a git dependency
         run: effigy release:source-consumer
