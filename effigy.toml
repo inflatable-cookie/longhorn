@@ -504,7 +504,7 @@ run = ["bash scripts/rust-command.sh nextest run -p longhorn-git-workspace --loc
 [tasks."lint:ubuntu"]
 platform = "any"
 run = [
-  "bash scripts/rust-command.sh clippy -p longhorn-pty -p longhorn-storage-layout -p longhorn-tauri-config -p longhorn-archive-path -p longhorn-update-install -p longhorn-tool-provision -p longhorn-git-workspace -p longhorn-agent-control -p longhorn-browser -p longhorn-tauri-windowing -p longhorn-tauri-agent-control -p longhorn-tauri-native-content-child-view -p longhorn-native-content-isolated-window -p longhorn-native-content-backing-surface --all-targets --all-features --locked -- -D warnings",
+  "bash scripts/rust-command.sh clippy -p longhorn-pty -p longhorn-storage-layout -p longhorn-config -p longhorn-tauri-config -p longhorn-archive-path -p longhorn-update-install -p longhorn-tool-provision -p longhorn-git-workspace -p longhorn-agent-control -p longhorn-browser -p longhorn-tauri-windowing -p longhorn-tauri-agent-control -p longhorn-tauri-native-content-child-view -p longhorn-native-content-isolated-window -p longhorn-native-content-backing-surface --all-targets --all-features --locked -- -D warnings",
   "bash scripts/rust-command.sh clippy -p longhorn-agent-control -p longhorn-tauri-agent-control --locked -- -D warnings",
 ]
 
@@ -519,6 +519,9 @@ platform = "any"
 run = [
   "bash scripts/rust-command.sh test -p longhorn-pty --locked",
   "bash scripts/rust-command.sh test -p longhorn-storage-layout -p longhorn-tauri-config --locked",
+  # Config domains, coordinated safe writes and the backup archive publication
+  # (contract 004), with the `toml` lane that the default test run does not compile.
+  "bash scripts/rust-command.sh test -p longhorn-config --features toml --locked",
   "bash scripts/rust-command.sh test -p longhorn-archive-path -p longhorn-update-install -p longhorn-tool-provision --features longhorn-tool-provision/fixture-server --locked",
   "bash scripts/rust-command.sh test -p longhorn-git-workspace --features longhorn-git-workspace/fixture-server --locked",
   "bash scripts/rust-command.sh test -p longhorn-agent-control --features client --locked",

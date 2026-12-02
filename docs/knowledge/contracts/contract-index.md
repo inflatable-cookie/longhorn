@@ -43,7 +43,9 @@ than restate them.
 
 The Ubuntu tier compiles with `clippy -D warnings` and runs the tests of these
 crates: `longhorn-pty`; `longhorn-storage-layout` and `longhorn-tauri-config`
-(XDG and platform directory facts); `longhorn-archive-path`,
+(XDG and platform directory facts); `longhorn-config` (its config domains and
+the backup archive publication, with the `toml` lane, contract 004, including
+the Linux directory-sync and publication-commit paths); `longhorn-archive-path`,
 `longhorn-update-install` and `longhorn-tool-provision` (archive publication, and
 tool provision's refusal of a declared signature team, contract 027);
 `longhorn-git-workspace` (the exclusive rename, contract 029);
