@@ -56,7 +56,9 @@ export class NativeContentSession {
   }
 
   #notify(): void {
-    for (const observer of this.#observers) observer();
+    for (const observer of this.#observers) {
+      observer();
+    }
   }
 
   readonly #client: NativeContentSessionClient;

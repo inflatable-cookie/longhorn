@@ -33,10 +33,10 @@ describe("SettingsSession", () => {
       nextRequestId: requestIds("observe"),
       searchHostServices: { foldCase: (value) => value.toLowerCase() },
     });
-    const seen: string[] = [];
+    const seen: Array<string> = [];
     const unobserve = session.observe(() =>
       seen.push(
-        `${session.status.kind}:${session.route?.pageId}:${session.dirty}:${session.guard?.kind}:${session.scopeSnapshot("app:preferences")?.authority.scopeRevision}`,
+        `${session.status.kind}:${session.route?.pageId}:${session.dirty}:${session.guard?.kind}:${session.scopeSnapshot("app:preferences")?.authority.scopeRevision}:${session.resetRequest?.applyUnitId}`,
       ),
     );
     const start = session.start(() => renderer());
@@ -54,10 +54,11 @@ describe("SettingsSession", () => {
     expect(seen.at(-1)).toContain(":false:");
     const reset = session.requestReset("app:audio", ["audio:output"]);
     expect(session.resetRequest?.applyUnitId).toBe("app:audio");
-    expect(seen.at(-1)).toBeDefined();
+    expect(seen.at(-1)?.endsWith(":app:audio")).toBe(true);
     await reset;
     await session.resolveReset(false);
     expect(session.resetRequest).toBeUndefined();
+    expect(seen.at(-1)?.split(":").at(-1)).toBe("undefined");
     const previousRevision = transport.scopeValue.authority.scopeRevision;
     const next = structuredClone(transport.scopeValue);
     next.authority.scopeRevision += 1;
@@ -66,7 +67,7 @@ describe("SettingsSession", () => {
       () =>
         session.scopeSnapshot("app:preferences")?.authority.scopeRevision === previousRevision + 1,
     );
-    expect(seen.at(-1)).toContain(`:${previousRevision + 1}`);
+    expect(seen.at(-1)?.split(":").at(-2)).toBe(String(previousRevision + 1));
     const navigate = session.navigate({ pageId: "app:advanced" });
     await navigate;
     expect(seen.at(-1)).toContain("app:advanced");
@@ -74,6 +75,51 @@ describe("SettingsSession", () => {
     unobserve();
     await session.stop();
     expect(seen).toHaveLength(count);
+  });
+
+  it("observes apply and discard guard resolutions and reset statuses", async () => {
+    const transport = new FakeSettingsTransport();
+    const session = new SettingsSession({
+      client: transport.client(),
+      nextRequestId: requestIds("observe-mutations"),
+      searchHostServices: { foldCase: (value) => value.toLowerCase() },
+    });
+    await session.start(() => renderer());
+    const seen: Array<{
+      status: string;
+      guard: string | undefined;
+      dirty: boolean;
+      reset: boolean;
+    }> = [];
+    const unobserve = session.observe(() =>
+      seen.push({
+        status: session.primaryUnitStatus.kind,
+        guard: session.guard?.kind,
+        dirty: session.dirty,
+        reset: session.resetRequest !== undefined,
+      }),
+    );
+    await session.currentContext!.change("app:audio", intent);
+    session.requestClose();
+    const applying = session.resolveGuard("apply");
+    expect(seen.at(-1)?.status).toBe("pending");
+    await applying;
+    expect(seen.some((value) => value.status === "saved")).toBe(true);
+    expect(seen.at(-1)?.guard).toBeUndefined();
+    await session.currentContext!.change("app:audio", intent);
+    session.requestClose();
+    const discard = session.resolveGuard("discard");
+    expect(seen.at(-1)).toMatchObject({ guard: undefined, dirty: false });
+    await discard;
+    const requested = session.requestReset("app:audio", ["audio:output"]);
+    expect(seen.at(-1)?.reset).toBe(true);
+    await requested;
+    const resetting = session.resolveReset(true);
+    expect(seen.at(-1)).toMatchObject({ reset: false, status: "pending" });
+    await resetting;
+    expect(seen.at(-1)?.status).toBe("saved");
+    unobserve();
+    await session.stop();
   });
 
   it("supersedes a start queued behind settings document teardown", async () => {
@@ -238,6 +284,10 @@ describe("SettingsSession", () => {
       },
     });
     await session.start(() => renderer());
+    const observed: Array<{ guard: string | undefined; dirty: boolean }> = [];
+    const unobserve = session.observe(() =>
+      observed.push({ guard: session.guard?.kind, dirty: session.dirty }),
+    );
     await session.currentContext!.change("app:audio", intent);
 
     await expect(session.navigate({ pageId: "app:advanced" })).resolves.toBe(false);
@@ -249,6 +299,8 @@ describe("SettingsSession", () => {
     expect(session.requestClose()).toBe(false);
     await expect(session.resolveGuard("discard")).resolves.toBe(true);
     expect(closes).toBe(1);
+    expect(observed.at(-1)).toEqual({ guard: undefined, dirty: false });
+    unobserve();
     expect(session.dirty).toBe(false);
     await session.stop();
   });
@@ -265,10 +317,13 @@ describe("SettingsSession", () => {
     assert.ok(context);
     const gate = deferred();
     transport.mutationGate = gate.promise;
+    const statuses: Array<string> = [];
+    const unobserve = session.observe(() => statuses.push(session.primaryUnitStatus.kind));
     const nextIntent = { codecVersion: 1, value: { selected: "device:portable" } };
     try {
       await context.change("app:audio", intent);
       const applying = session.applyCurrent();
+      expect(statuses.at(-1)).toBe("pending");
       await context.change("app:audio", nextIntent);
 
       expect(session.busy).toBe(true);
@@ -282,7 +337,9 @@ describe("SettingsSession", () => {
 
       await expect(session.applyCurrent()).resolves.toBe(true);
       expect(session.dirty).toBe(false);
+      expect(statuses.at(-1)).toBe("saved");
     } finally {
+      unobserve();
       gate.resolve();
       await session.stop();
     }
@@ -377,7 +434,10 @@ describe("SettingsSession", () => {
       onError: (error) => errors.push(error),
     });
 
+    const observed: Array<string> = [];
+    session.observe(() => observed.push(session.status.kind));
     await expect(session.start(() => renderer())).rejects.toBe(failure);
+    expect(observed).toContain("failed");
     expect(session.status).toEqual({ kind: "failed", error: failure });
     expect(errors).toEqual([failure]);
     await session.stop();
@@ -470,11 +530,25 @@ describe("SettingsSession", () => {
 
     const gate = deferred();
     transport.loadGate = gate.promise;
+    const observed: Array<string> = [];
+    const unobserve = session.observe(() => observed.push(session.status.kind));
     const reconnect = session.reconnect();
+    expect(observed.at(-1)).toBe("reconnecting");
     expect(session.status.kind).toBe("reconnecting");
     gate.resolve();
     await reconnect;
     expect(session.status.kind).toBe("ready");
+    expect(observed.at(-1)).toBe("ready");
+    const generations: Array<number | undefined> = [];
+    const unobserveRegistry = session.observe(() => generations.push(session.registry?.generation));
+    const generation = transport.registryValue.generation + 1;
+    transport.publishRegistry(generation);
+    await transport.settle(
+      () => session.registry?.generation === generation && session.status.kind === "ready",
+    );
+    expect(generations).toContain(generation);
+    unobserveRegistry();
+    unobserve();
     await session.stop();
   });
 

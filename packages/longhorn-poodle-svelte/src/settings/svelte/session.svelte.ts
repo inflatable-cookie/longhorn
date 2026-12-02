@@ -52,7 +52,9 @@ export class SettingsSession {
   }
 
   #notify(): void {
-    for (const observer of this.#observers) observer();
+    for (const observer of this.#observers) {
+      observer();
+    }
   }
 
   readonly #options: SettingsSessionOptions;
@@ -188,7 +190,9 @@ export class SettingsSession {
     const changed = this.#guard !== undefined || this.#resetRequest !== undefined;
     this.#guard = undefined;
     this.#resetRequest = undefined;
-    if (changed) this.#notify();
+    if (changed) {
+      this.#notify();
+    }
     await this.#runtime.stop();
   }
 
@@ -287,7 +291,9 @@ export class SettingsSession {
   async resolveReset(confirmed: boolean): Promise<void> {
     const request = this.#resetRequest;
     this.#resetRequest = undefined;
-    if (request !== undefined) this.#notify();
+    if (request !== undefined) {
+      this.#notify();
+    }
     if (confirmed && request !== undefined) {
       await this.#executeReset(request);
     }

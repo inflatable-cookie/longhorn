@@ -11,7 +11,7 @@ import { fixture } from "../../../longhorn/tests/commands/support.ts";
 describe("command Svelte and public Poodle adapters", () => {
   it("observes local and controller changes synchronously and unsubscribes", async () => {
     const { session, target } = createSession();
-    const seen: string[] = [];
+    const seen: Array<string> = [];
     const unobserve = session.observe(() =>
       seen.push(
         `${session.open}:${session.query}:${session.captureBindingId}:${session.captured?.label}:${session.status.kind}`,
@@ -39,12 +39,37 @@ describe("command Svelte and public Poodle adapters", () => {
     });
     expect(seen.at(-1)).toContain("⌘K");
     session.cancelCapture();
+    expect(seen.at(-1)).toContain(":undefined:undefined:");
     expect(session.captured).toBeUndefined();
+    session.setOpen(true);
+    const stopping = session.stop();
+    expect(seen.some((value) => value.startsWith("false::undefined:undefined:"))).toBe(true);
+    await stopping;
     const count = seen.length;
     unobserve();
     session.setOpen(false);
     await session.stop();
     expect(seen).toHaveLength(count);
+  });
+
+  it("observes draft and mutation transitions from the controller", async () => {
+    const { session } = createSession();
+    await session.start();
+    const seen: Array<{ dirty: boolean; mutation: string }> = [];
+    const unobserve = session.observe(() =>
+      seen.push({ dirty: session.dirty, mutation: session.mutation.kind }),
+    );
+    const request = fixture.requests.preview as { patch: Parameters<typeof session.stagePatch>[0] };
+    session.stagePatch(request.patch);
+    expect(seen.at(-1)?.dirty).toBe(true);
+    const applying = session.applyDraft();
+    expect(seen.at(-1)?.mutation).toBe("previewing");
+    await applying;
+    expect(seen.at(-1)?.mutation).toBe("failed");
+    session.cancelDraft();
+    expect(seen.at(-1)?.dirty).toBe(false);
+    unobserve();
+    await session.stop();
   });
 
   it("keeps mounted sessions independent and tears down listeners", async () => {

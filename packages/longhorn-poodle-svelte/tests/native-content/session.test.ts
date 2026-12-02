@@ -34,7 +34,7 @@ describe("NativeContentSession", () => {
   it("observes local policy, viewport and connection state synchronously", async () => {
     const client = new ScriptedClient();
     const state = session(client, new ResizeObserverTrace());
-    const seen: string[] = [];
+    const seen: Array<string> = [];
     const unobserve = state.observe(() =>
       seen.push(
         `${state.status.kind}:${state.scale}:${state.visibility.state}:${state.focus}:${state.inputRouting}:${state.viewport?.size.width}:${state.snapshot?.cursor.attach_generation}`,
@@ -56,13 +56,71 @@ describe("NativeContentSession", () => {
     const connection = client.connections[0];
     assert.ok(connection);
     connection.advanceGeneration(99);
-    expect(seen.at(-1)).toContain(":99");
+    expect(seen.at(-1)?.split(":").at(-1)).toBe("99");
     unbind();
     expect(seen.at(-1)).toContain(":undefined:99");
+    const stopping = state.stop();
+    expect(seen.at(-1)?.split(":")[0]).toBe("idle");
+    await stopping;
     const count = seen.length;
     unobserve();
-    await state.stop();
+    state.setScale(2000);
     expect(seen).toHaveLength(count);
+  });
+
+  it("observes rejected desired updates", async () => {
+    const client = new ScriptedClient();
+    const state = session(client, new ResizeObserverTrace());
+    state.bindViewport(viewportElement({ left: 0, top: 0, width: 50, height: 50 }));
+    await state.start();
+    await state.whenSettled();
+    const connection = client.connections[0];
+    assert.ok(connection);
+    connection.resolveNextUpdateWith(
+      Promise.resolve({
+        status: "rejected",
+        request_id: "request:rejected",
+        rejection: {
+          code: "unsupported_protocol_version",
+          message: "unsupported",
+          phase: "compatibility",
+          retry: "never",
+        },
+      }),
+    );
+    const statuses: Array<string> = [];
+    const unobserve = state.observe(() => statuses.push(state.status.kind));
+    state.setScale(1500);
+    expect(statuses).toContain("updating");
+    await state.whenSettled();
+    expect(statuses.at(-1)).toBe("rejected");
+    unobserve();
+    await state.stop();
+  });
+
+  it("observes a connection failure before its callback returns", async () => {
+    const client = new ScriptedClient();
+    let fail: ((failure: { phase: "event"; error: unknown }) => void) | undefined;
+    const state = new NativeContentSession({
+      client: {
+        connect: (listener, onFailure) => {
+          fail = onFailure;
+          return client.connect(listener);
+        },
+      },
+      scale: 2000,
+      visibility: { state: "visible" },
+      focus: "unchanged",
+      inputRouting: "native_direct",
+    });
+    await state.start();
+    const statuses: Array<string> = [];
+    const unobserve = state.observe(() => statuses.push(state.status.kind));
+    assert.ok(fail);
+    fail({ phase: "event", error: new Error("connection lost") });
+    expect(statuses.at(-1)).toBe("failed");
+    unobserve();
+    await state.stop();
   });
 
   it("retries a rejected native-content start", async () => {
@@ -73,7 +131,10 @@ describe("NativeContentSession", () => {
       throw failure;
     });
 
+    const observed: Array<string> = [];
+    state.observe(() => observed.push(state.status.kind));
     await expect(state.start()).rejects.toBe(failure);
+    expect(observed).toContain("failed");
     expect(state.status).toEqual({ kind: "failed", error: failure });
     await state.start();
     expect(state.status.kind).toBe("ready");
@@ -175,7 +236,11 @@ describe("NativeContentSession", () => {
       bottom: 428,
       toJSON: () => ({}),
     });
+    const widths: Array<number | undefined> = [];
+    const unobserve = state.observe(() => widths.push(state.viewport?.size.width));
     observers.fire();
+    expect(widths.at(-1)).toBe(700);
+    unobserve();
     state.setVisibilityPolicy({ state: "hidden", reason: "dialog_open" });
     state.setFocusIntent("request");
     state.setInputRouting("renderer_forwarded");

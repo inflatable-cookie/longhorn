@@ -208,7 +208,9 @@ export class SettingsSessionDocument {
       scopeId,
       nextRequestId: this.#options.nextRequestId,
       onChange: () => {
-        if (this.#route?.pageId === pageId) this.#options.onChange();
+        if (this.#route?.pageId === pageId) {
+          this.#options.onChange();
+        }
       },
       onFailure: (failure) => this.#options.onScopeFailure(failure.error),
     });
@@ -228,7 +230,9 @@ export class SettingsSessionDocument {
       nextRequestId: this.#options.nextRequestId,
       onError: this.#options.onMutationError,
       onChange: () => {
-        if (this.#currentPageSession === session) this.#options.onChange();
+        if (this.#currentPageSession === session) {
+          this.#options.onChange();
+        }
       },
     };
     const session = new SettingsPageSession(page, host);

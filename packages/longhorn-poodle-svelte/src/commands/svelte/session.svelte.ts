@@ -47,7 +47,9 @@ export class CommandSession {
   }
 
   #notify(): void {
-    for (const observer of this.#observers) observer();
+    for (const observer of this.#observers) {
+      observer();
+    }
   }
 
   readonly #controller: CommandController;
@@ -151,7 +153,9 @@ export class CommandSession {
     this.#captured = undefined;
     this.#open = false;
     this.#query = "";
-    if (changed) this.#notify();
+    if (changed) {
+      this.#notify();
+    }
     await this.#controller.stop();
   }
 
@@ -184,7 +188,9 @@ export class CommandSession {
   }
 
   cancelCapture(): void {
-    if (this.#captureBindingId === undefined && this.#captured === undefined) return;
+    if (this.#captureBindingId === undefined && this.#captured === undefined) {
+      return;
+    }
     this.#captureBindingId = undefined;
     this.#captured = undefined;
     this.#notify();
