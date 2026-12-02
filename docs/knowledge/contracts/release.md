@@ -162,10 +162,11 @@ No `NPM_TOKEN`. npmjs.com accepts publishes for each package only from this
 repository and `release.yml`, authenticated by a per-run OIDC token, with
 provenance attached. A new package needs its trusted publisher configured at
 npmjs.com before its first release; until then the publish step fails closed.
-CI and release workflows pin Effigy `0.14.1` through
-`inflatable-cookie/setup-effigy`; bump both files together. This version reads
-the top-level `[qa]` groups in `effigy.toml`. Never use `bunx effigy` there:
-an unrelated npm package has that name.
+CI and release workflows pin Effigy `0.17.0` through
+`inflatable-cookie/setup-effigy`; bump both files together. Tom approved this
+upgrade on 2026-12-02 (decision `d-ca2516f65c96527537afa91524d36c40`).
+This version reads the top-level `[qa]` groups in `effigy.toml`. Never use
+`bunx effigy` there: an unrelated npm package has that name.
 
 Both workflows set `EFFIGY_SCHEDULER_OVERRIDE` to
 `GitHub-hosted runner: one job per VM, no shared host scheduler`. Effigy 0.14
