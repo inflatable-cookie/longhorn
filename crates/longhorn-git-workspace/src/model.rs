@@ -103,18 +103,8 @@ pub struct GitWorkspaceState {
     pub detached: bool,
     /// The upstream reference, when the branch tracks one.
     pub upstream: Option<String>,
-    /// Every local and remote-tracking branch observed.
-    pub branches: Vec<GitBranch>,
     /// The status counters.
     pub status: GitStatus,
-}
-
-impl GitWorkspaceState {
-    /// Whether one observed reference has this name.
-    #[must_use]
-    pub fn has_named_ref(&self, name: &str) -> bool {
-        self.branches.iter().any(|branch| branch.name == name)
-    }
 }
 
 /// The wire form of a worktree root: the same lossy display string the

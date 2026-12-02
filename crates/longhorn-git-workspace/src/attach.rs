@@ -9,7 +9,8 @@
 use std::path::Path;
 
 use crate::{
-    execution::Git, failure::GitFailure, model::GitWorkspaceState,
+    execution::Git,
+    failure::{GitFailure, GitFailureCode},
     workspace::has_switch_blocking_dirt,
 };
 
@@ -39,6 +40,11 @@ pub enum AttachReading {
         /// The folder as the caller named it.
         root: String,
         /// The classified failure that reading produced.
+        error: GitFailure,
+    },
+    /// An operational read failed; the failure retains its typed code.
+    Failed {
+        /// The classified failure.
         error: GitFailure,
     },
     /// `origin` does not match the expected remote.
@@ -76,9 +82,17 @@ impl Git<'_> {
         let state = match self.inspect_worktree(root) {
             Ok(state) => state,
             Err(error) => {
-                return AttachReading::NotRepository {
-                    root: display_root,
-                    error,
+                let absent = matches!(&error, GitFailure::FolderUnavailable { .. })
+                    && matches!(root.try_exists(), Ok(false));
+                let not_worktree = matches!(&error, GitFailure::NotWorktree { .. })
+                    || matches!(&error, GitFailure::Refused { code: GitFailureCode::RepositoryUnavailable, detail } if detail.contains("not a git repository"));
+                return if absent || not_worktree {
+                    AttachReading::NotRepository {
+                        root: display_root,
+                        error,
+                    }
+                } else {
+                    AttachReading::Failed { error }
                 };
             }
         };
@@ -86,14 +100,15 @@ impl Git<'_> {
         // path the state carries.
         let root = state.root.to_string_lossy().into_owned();
         match self.origin_url_raw(&state.root) {
-            Some(observed) if remotes_match(&observed, expected_remote) => {}
-            observed => {
+            Ok(Some(observed)) if remotes_match(&observed, expected_remote) => {}
+            Ok(observed) => {
                 return AttachReading::WrongRemote {
                     root,
                     observed: observed
                         .map(|remote| self.redacted_output(&remote_for_display(&remote), None)),
                 };
             }
+            Err(error) => return AttachReading::Failed { error },
         }
         if !state.detached && state.current_branch == expected_branch {
             return AttachReading::Ready { root };
@@ -105,18 +120,23 @@ impl Git<'_> {
                 detached: state.detached,
             };
         }
+        let local_ref = format!("refs/heads/{expected_branch}");
+        let remote_ref = format!("refs/remotes/origin/{expected_branch}");
+        let exists = match self.exact_ref_exists(&state.root, &local_ref) {
+            Ok(true) => true,
+            Ok(false) => match self.remote_ref_is_branch(&state.root, &remote_ref) {
+                Ok(found) => found,
+                Err(error) => return AttachReading::Failed { error },
+            },
+            Err(error) => return AttachReading::Failed { error },
+        };
         AttachReading::SwitchOffered {
             root,
             current_branch: state.current_branch.clone(),
             detached: state.detached,
-            create_from_integration_base: !has_expected_branch(&state, expected_branch),
+            create_from_integration_base: !exists,
         }
     }
-}
-
-fn has_expected_branch(state: &GitWorkspaceState, expected_branch: &str) -> bool {
-    let remote = format!("origin/{expected_branch}");
-    state.has_named_ref(expected_branch) || state.has_named_ref(&remote)
 }
 
 /// Whether two remote URLs name the same repository.

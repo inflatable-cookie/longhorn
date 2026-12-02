@@ -373,14 +373,13 @@ pub(crate) fn run() -> String {
     assert!(!state.detached, "the clone is on a branch");
     assert_eq!(state.upstream.as_deref(), Some("origin/main"));
     assert!(state.status.clean(), "a fresh clone is clean");
-    let local_main = state
-        .branches
+    let branches = git.list_branches(&state).expect("branch catalog");
+    let local_main = branches
         .iter()
         .find(|branch| branch.id == "local:main")
         .expect("the clone observes its local branch");
     assert!(local_main.current, "local:main is current");
-    let remote_main = state
-        .branches
+    let remote_main = branches
         .iter()
         .find(|branch| branch.id == "remote:origin/main")
         .expect("the clone observes the remote-tracking branch");
@@ -548,7 +547,10 @@ pub(crate) fn run() -> String {
         .inspect_worktree(&target)
         .expect("the worktree before the switch");
     assert!(
-        before.has_named_ref("topic"),
+        git.list_branches(&before)
+            .expect("branch catalog")
+            .iter()
+            .any(|branch| branch.name == "topic"),
         "the switch reads only observed branches"
     );
     let reading = git

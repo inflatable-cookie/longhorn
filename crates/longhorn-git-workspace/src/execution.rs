@@ -161,13 +161,72 @@ impl<'a> Git<'a> {
         arguments: &[&str],
     ) -> Result<Option<String>, GitFailure> {
         let process = self.run_process(root, arguments, GitFailureCode::StatusFailed, None)?;
-        if !process.capture.success {
-            return Ok(None);
-        }
         if process.capture.stdout_truncated {
             return Err(too_large());
         }
+        if !process.capture.success {
+            return Ok(None);
+        }
         Ok(Some(stdout(&process.capture.stdout)))
+    }
+
+    pub(crate) fn origin_is_configured(&self, root: &Path) -> Result<bool, GitFailure> {
+        let code = GitFailureCode::OriginUnavailable;
+        let process =
+            self.run_process(root, &["config", "--get", "remote.origin.url"], code, None)?;
+        if process.capture.stdout_truncated {
+            return Err(too_large());
+        }
+        match process.capture.exit_code {
+            Some(0) => Ok(true),
+            Some(1) => Ok(false),
+            _ => Err(refused(
+                &self.redactor,
+                code,
+                &process.capture,
+                process.credential.as_ref(),
+            )),
+        }
+    }
+
+    pub(crate) fn exact_ref_exists(&self, root: &Path, name: &str) -> Result<bool, GitFailure> {
+        let code = GitFailureCode::BranchDiscoveryFailed;
+        let process =
+            self.run_process(root, &["show-ref", "--verify", "--quiet", name], code, None)?;
+        if process.capture.stdout_truncated {
+            return Err(too_large());
+        }
+        match process.capture.exit_code {
+            Some(0) => Ok(true),
+            Some(1) => Ok(false),
+            _ => Err(refused(
+                &self.redactor,
+                code,
+                &process.capture,
+                process.credential.as_ref(),
+            )),
+        }
+    }
+
+    pub(crate) fn remote_ref_is_branch(&self, root: &Path, name: &str) -> Result<bool, GitFailure> {
+        if name.ends_with("/HEAD") {
+            return Ok(false);
+        }
+        let code = GitFailureCode::BranchDiscoveryFailed;
+        let process = self.run_process(root, &["symbolic-ref", "--quiet", name], code, None)?;
+        if process.capture.stdout_truncated {
+            return Err(too_large());
+        }
+        match process.capture.exit_code {
+            Some(0) => Ok(false),
+            Some(1) => self.exact_ref_exists(root, name),
+            _ => Err(refused(
+                &self.redactor,
+                code,
+                &process.capture,
+                process.credential.as_ref(),
+            )),
+        }
     }
 
     /// Runs a bounded remote probe without selecting a repository.
@@ -205,10 +264,10 @@ impl<'a> Git<'a> {
         timeout: Option<Duration>,
     ) -> Result<Executed, GitFailure> {
         let process = self.run_process(root, arguments, code, timeout)?;
+        if process.capture.stdout_truncated {
+            return Err(too_large());
+        }
         if process.capture.success {
-            if process.capture.stdout_truncated {
-                return Err(too_large());
-            }
             return Ok(Executed {
                 stdout: stdout(&process.capture.stdout),
                 credential: process.credential,
@@ -727,6 +786,7 @@ struct Executed {
 
 struct Capture {
     success: bool,
+    exit_code: Option<i32>,
     stdout: Vec<u8>,
     stdout_truncated: bool,
     stderr: Vec<u8>,
@@ -794,6 +854,7 @@ fn capture(mut command: Command, deadline: Option<Instant>) -> io::Result<Captur
     let (stderr, stderr_overflowed) = stderr;
     Ok(Capture {
         success: status.success(),
+        exit_code: status.code(),
         stdout,
         stdout_truncated,
         stderr,

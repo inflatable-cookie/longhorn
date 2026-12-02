@@ -116,6 +116,7 @@ The readings, all methods on `Git`:
   `FilesystemIdentity { device, inode }`;
 - `status(&self, root) -> Result<GitStatus, GitFailure>`;
 - `inspect_worktree(&self, root) -> Result<GitWorkspaceState, GitFailure>`;
+- `list_branches(&self, state) -> Result<Vec<GitBranch>, GitFailure>`;
 - `origin_url(&self, root) -> Option<String>`, redacted with the caller's
   redactor;
 - `push_capability(&self, root) -> Result<(), RemoteAccessFailure>`;
@@ -143,7 +144,7 @@ Wire projections: `GitWorkspaceState`, `GitStatus`, `GitBranch`,
 `GitBranchKind` derive `serde::Serialize` with the donor's key shapes
 (`camelCase` fields, `snake_case` branch kinds, `local_target` never
 serialized). `GitWorkspaceState.root` is the exact canonical `PathBuf`; its
-serialized value is the lossy display string, so the wire shape is unchanged. Readings that carry a product outcome (`SyncReading`,
+serialized value is the lossy display string. The state no longer includes `branches`; callers project a separate branch listing when needed. Readings that carry a product outcome (`SyncReading`,
 `SwitchReading`, `AttachReading`) are not serializable: the application projects
 its own result and copy from them.
 
@@ -282,8 +283,11 @@ worktree.
 `git rev-parse --is-inside-work-tree` to answer `true`, reads the current
 branch through `git symbolic-ref --quiet --short HEAD` (falling back to
 `git rev-parse --short HEAD` with `detached = true`), reads `@{upstream}` when
-not detached, discovers local and remote-tracking branches with two
-`for-each-ref` reads, and reads status.
+not detached, and reads status. It does not enumerate refs. `list_branches`
+reads local and remote-tracking refs separately. Each output has the existing
+64 KiB capture bound; overflow returns `git.output_too_large`, with no partial
+catalog or continuation. `switch_branch` reads the catalog explicitly before
+selecting its requested id.
 
 `status` parses `git status --porcelain=v1 --branch`. A `??` line counts as
 untracked; `DD`, `AU`, `UD`, `UA`, `DU`, `AA` and `UU` count as conflicted;
@@ -348,9 +352,9 @@ the sequence got.
 
 ## Branch switch
 
-`switch_branch` accepts only a branch id already present in the prior reading;
+`switch_branch` reads a bounded catalog and accepts only an id in that catalog;
 an unknown id is `git.branch_not_found`. A branch that is already current is
-`AlreadyCurrent` and runs nothing. Tracked, staged or conflicted work blocks it
+`AlreadyCurrent` and runs no switch command. Tracked, staged or conflicted work blocks it
 with `Blocked`. Untracked content does not: it is in-progress work, not dirt.
 
 A local branch switches by name. A remote branch with a tracking local branch
@@ -410,8 +414,10 @@ expected remote. It never mutates the checkout. The readings are:
 - `WrongRemote` when `origin` does not match, carrying the observed remote in
   `remote_for_display` form with any user-info credential removed, redacted
   with the caller's redactor like every other Git text the crate returns;
-- `NotRepository` when the folder cannot be read as a worktree, carrying the
-  classified failure.
+- `NotRepository` for a missing folder or an actual non-worktree;
+- `Failed` for operational failures, carrying the typed `GitFailure`, including
+  `git.output_too_large`. Attach checks the exact local and `origin` tracking
+  refs only, and does not enumerate the catalog.
 
 `remotes_match` compares `remote_identity` values: the trailing slash and
 `.git` suffix are removed, a scheme is removed, the user is removed, `:` becomes

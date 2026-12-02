@@ -68,6 +68,15 @@ exact five-package Poodle set, all Longhorn packages, and two reproducible
 production runs. It does not claim compatibility with the current `0.3.3`
 candidate or every future Poodle `0.1.0` source state.
 
+## Git workspace migration
+
+`GitWorkspaceState` no longer carries `branches` in Rust or serialized output.
+Call `Git::list_branches(&state)` only where a catalog is needed, and propagate
+`git.output_too_large` if it exceeds the bound. Handle `AttachReading::Failed`
+as an operational error, separately from `NotRepository`. See the
+[Git workspace API](../../crates/longhorn-git-workspace/README.md) and
+[contract 029](../knowledge/contracts/029-git-workspace.md).
+
 ## Protocol Compatibility
 
 Rust serialized types are authoritative. Generated TypeScript stays checked

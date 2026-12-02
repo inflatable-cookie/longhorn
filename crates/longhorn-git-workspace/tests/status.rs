@@ -21,26 +21,19 @@ fn reads_local_and_remote_branches_and_a_clean_status() {
     assert!(!state.detached);
     assert_eq!(state.upstream.as_deref(), Some("origin/main"));
     assert!(state.status.clean());
-    assert!(state.has_named_ref("client-a"));
-    assert!(state.branches.iter().any(|branch| branch.name == "client-a"
+    let branches = git.list_branches(&state).expect("branch catalog");
+    assert!(branches.iter().any(|branch| branch.name == "client-a"));
+    assert!(branches.iter().any(|branch| branch.name == "client-a"
         && branch.kind == GitBranchKind::Local
         && !branch.current
         && branch.local_target.is_none()));
     assert!(
-        state
-            .branches
+        branches
             .iter()
             .any(|branch| branch.name == "origin/client-b" && branch.kind == GitBranchKind::Remote)
     );
     // The current branch is the one local branch marked current.
-    assert_eq!(
-        state
-            .branches
-            .iter()
-            .filter(|branch| branch.current)
-            .count(),
-        1
-    );
+    assert_eq!(branches.iter().filter(|branch| branch.current).count(), 1);
 }
 
 #[test]
@@ -179,7 +172,12 @@ fn reads_a_detached_checkout_as_its_revision_without_an_upstream() {
     assert!(state.detached);
     assert_eq!(state.current_branch, revision);
     assert_eq!(state.upstream, None);
-    assert!(state.branches.iter().all(|branch| !branch.current));
+    assert!(
+        git.list_branches(&state)
+            .expect("branch catalog")
+            .iter()
+            .all(|branch| !branch.current)
+    );
 }
 
 #[test]

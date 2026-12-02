@@ -285,3 +285,127 @@ fn a_wrong_remote_never_returns_a_caller_seeded_secret() {
     assert!(!observed.contains("controlled-secret"), "{observed}");
     assert!(observed.contains("[redacted]"), "{observed}");
 }
+
+#[test]
+fn large_ref_inventory_does_not_block_inspection_or_attach() {
+    let fixture = Fixture::worktree();
+    let oid = checked(&fixture.root, &fixture.config, &["rev-parse", "HEAD"]);
+    checked(&fixture.root, &fixture.config, &["pack-refs", "--all"]);
+    let packed = fixture.root.join(".git/packed-refs");
+    let existing = fs::read_to_string(&packed).expect("packed refs");
+    let mut refs = existing
+        .lines()
+        .filter(|line| !line.starts_with('#'))
+        .map(str::to_owned)
+        .collect::<Vec<_>>();
+    for index in 0..2500 {
+        refs.push(format!(
+            "{oid} refs/remotes/origin/large-{index:04}-long-branch-name"
+        ));
+    }
+    refs.push(format!("{oid} refs/remotes/origin/expected-suffix"));
+    refs.push(format!("{oid} refs/remotes/origin/target"));
+    refs.sort_by(|left, right| {
+        left.split_once(' ')
+            .map(|(_, name)| name)
+            .cmp(&right.split_once(' ').map(|(_, name)| name))
+    });
+    fs::write(
+        packed,
+        format!("# pack-refs with: sorted\n{}\n", refs.join("\n")),
+    )
+    .expect("write packed refs");
+    let listing = checked(
+        &fixture.root,
+        &fixture.config,
+        &[
+            "for-each-ref",
+            "--format=%(refname:short)%09%(symref)",
+            "refs/remotes",
+        ],
+    );
+    assert!(listing.len() > 65_536, "fixture exceeds old capture bound");
+    let policy = fixture.policy();
+    let git = handle(&policy);
+    let state = git
+        .inspect_worktree(&fixture.root)
+        .expect("large catalog does not affect inspection");
+    assert_eq!(
+        git.list_branches(&state)
+            .expect_err("catalog exceeds capture bound")
+            .code(),
+        longhorn_git_workspace::GitFailureCode::OutputTooLarge
+    );
+    let remote = checked(
+        &fixture.root,
+        &fixture.config,
+        &["remote", "get-url", "origin"],
+    );
+    assert!(matches!(
+        git.read_attach(&fixture.root, "main", &remote),
+        AttachReading::Ready { .. }
+    ));
+    assert!(matches!(
+        git.read_attach(&fixture.root, "target", &remote),
+        AttachReading::SwitchOffered {
+            create_from_integration_base: false,
+            ..
+        }
+    ));
+    assert!(matches!(
+        git.read_attach(&fixture.root, "expected", &remote),
+        AttachReading::SwitchOffered {
+            create_from_integration_base: true,
+            ..
+        }
+    ));
+    checked(
+        &fixture.root,
+        &fixture.config,
+        &[
+            "symbolic-ref",
+            "refs/remotes/origin/alias",
+            "refs/remotes/origin/target",
+        ],
+    );
+    assert!(matches!(
+        git.read_attach(&fixture.root, "alias", &remote),
+        AttachReading::SwitchOffered {
+            create_from_integration_base: true,
+            ..
+        }
+    ));
+    assert!(matches!(
+        git.read_attach(&fixture.root, "HEAD", &remote),
+        AttachReading::SwitchOffered {
+            create_from_integration_base: true,
+            ..
+        }
+    ));
+    checked(
+        &fixture.root,
+        &fixture.config,
+        &["config", "--unset", "remote.origin.url"],
+    );
+    assert!(matches!(
+        git.read_attach(&fixture.root, "target", &remote),
+        AttachReading::WrongRemote { observed: None, .. }
+    ));
+}
+
+#[test]
+fn attach_reports_oversized_origin_as_operational_failure() {
+    let fixture = Fixture::worktree();
+    let huge = format!("https://example.com/{}", "x".repeat(70_000));
+    checked(
+        &fixture.root,
+        &fixture.config,
+        &["remote", "set-url", "origin", &huge],
+    );
+    let policy = fixture.policy();
+    let git = handle(&policy);
+    let reading = git.read_attach(&fixture.root, "main", "https://example.com/repo");
+    assert!(
+        matches!(reading, AttachReading::Failed { error } if error.code() == longhorn_git_workspace::GitFailureCode::OutputTooLarge)
+    );
+}
