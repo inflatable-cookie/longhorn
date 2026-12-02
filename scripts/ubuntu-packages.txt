@@ -1,0 +1,13 @@
+# Ubuntu 24.04 x86_64 packages for the Linux tier (check:ubuntu).
+# One package per line; lines starting with # are skipped.
+# Read by the ubuntu job in .github/workflows/ci.yml and by scripts/ubuntu-validate.sh.
+# pkg-config checks the modules these provide, so a missing -dev package fails
+# loudly before any Cargo build starts.
+build-essential
+pkg-config
+git
+libglib2.0-dev
+libgtk-3-dev
+libwebkit2gtk-4.1-dev
+libjavascriptcoregtk-4.1-dev
+libsoup-3.0-dev

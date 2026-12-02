@@ -168,6 +168,22 @@ source-consumer runner described above; no standing consumer proof may take a
 `verify-greenfield-compositions.ts` separately enforces the absence of donor
 vocabulary inside the greenfield example root.
 
+## Ubuntu tier
+
+`effigy check:ubuntu` is the Linux tier's lint and test aggregate: clippy for
+the named platform-sensitive crates (all features, then the featureless
+agent-control library), and their tests in libtest mode. The platform claim and
+its limits live in the
+[contract index](../docs/knowledge/contracts/contract-index.md#platform-support).
+
+`scripts/ubuntu-validate.sh` is the per-host route. It refuses any host that is
+not Ubuntu 24.04 x86_64, checks the packages in `ubuntu-packages.txt` and their
+pkg-config modules, writes a receipt, and runs `check:ubuntu` with plain Cargo.
+Each run gets a fresh scratch directory under `TMPDIR`, or the one named by
+`UBUNTU_VALIDATE_SCRATCH`, and keeps its log there. The `ubuntu` job in `ci.yml`
+runs the same script after installing the packages, so a local host and the
+hosted runner share one route. The job runs on manual dispatch only.
+
 ## CI rehearsal
 
 `effigy ci:rehearse` reproduces the six developer-machine properties that hid

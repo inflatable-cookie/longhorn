@@ -2,7 +2,7 @@
 
 Status: promoted  
 Owner: Tom  
-Updated: 2026-11-30
+Updated: 2026-12-02
 Contract: `../contracts/012-distribution-and-compatibility.md`
 
 ## Repository Shape
@@ -16,6 +16,11 @@ fixtures/     cross-language and consumer-neutral fixtures
 
 Cargo and npm workspaces share release metadata. Effigy owns repository task
 discovery and validation entry points.
+
+Platform support is owned by the
+[contract index](../contracts/contract-index.md#platform-support), which lists
+the Linux tier's crates. A platform named in a row below describes a mechanism,
+not a support claim.
 
 ## Rust Packages
 

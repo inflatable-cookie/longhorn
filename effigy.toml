@@ -245,6 +245,14 @@ include = ["config/release.toml"]
 "check:agent-control-skill" = "bun scripts/verify-agent-control-skill.ts"
 "agent-control:install-skill" = { rhai = "scripts/install-agent-control-skill.rhai" }
 "generate:api-reference" = "bun scripts/generate-api-reference.ts --write"
+# The Linux tier (docs/knowledge/contracts/contract-index.md#platform-support):
+# the named platform-sensitive crates on Ubuntu 24.04 x86_64. Not a member of
+# `qa`, which is the macOS release gate. The `ubuntu` job in ci.yml and
+# scripts/ubuntu-validate.sh run this aggregate.
+"check:ubuntu" = [
+  { task = "lint:ubuntu" },
+  { task = "test:ubuntu" },
+]
 
 # --- Artifact proofs ----------------------------------------------------
 # Each script builds isolated artifacts and asserts one composition claim.
@@ -488,6 +496,37 @@ run = ["bash scripts/rust-command.sh test -p longhorn-tauri-native-content-child
 [tasks."test:git-workspace"]
 platform = "any"
 run = ["bash scripts/rust-command.sh nextest run -p longhorn-git-workspace --locked --features longhorn-git-workspace/fixture-server --config-file crates/longhorn-git-workspace/nextest.toml --max-fail 1:immediate"]
+
+# Linux tier, clippy. The first pass compiles every named crate with all its
+# features and its tests (the agent-control evaluate opt-in included). The second
+# compiles the agent-control library featureless: the absence path, where no
+# control surface, route or token code is built.
+[tasks."lint:ubuntu"]
+platform = "any"
+run = [
+  "bash scripts/rust-command.sh clippy -p longhorn-pty -p longhorn-storage-layout -p longhorn-tauri-config -p longhorn-archive-path -p longhorn-update-install -p longhorn-tool-provision -p longhorn-git-workspace -p longhorn-agent-control -p longhorn-browser -p longhorn-tauri-windowing -p longhorn-tauri-agent-control -p longhorn-tauri-native-content-child-view -p longhorn-native-content-isolated-window -p longhorn-native-content-backing-surface --all-targets --all-features --locked -- -D warnings",
+  "bash scripts/rust-command.sh clippy -p longhorn-agent-control -p longhorn-tauri-agent-control --locked -- -D warnings",
+]
+
+# Linux tier, tests. Each line is one cargo invocation, in libtest mode like
+# `test:rust` on macOS, so no nextest isolation is claimed for this tier. The
+# agent-control lines run with the opt-ins the tier covers: `agent-control` (the
+# dev-dependency turns it on for the crate's tests anyway), then
+# `agent-control-evaluate`. The tool-provision line keeps its fixture server, so
+# its Linux refusal of a declared signature team is tested, not assumed.
+[tasks."test:ubuntu"]
+platform = "any"
+run = [
+  "bash scripts/rust-command.sh test -p longhorn-pty --locked",
+  "bash scripts/rust-command.sh test -p longhorn-storage-layout -p longhorn-tauri-config --locked",
+  "bash scripts/rust-command.sh test -p longhorn-archive-path -p longhorn-update-install -p longhorn-tool-provision --features longhorn-tool-provision/fixture-server --locked",
+  "bash scripts/rust-command.sh test -p longhorn-git-workspace --features longhorn-git-workspace/fixture-server --locked",
+  "bash scripts/rust-command.sh test -p longhorn-agent-control --features client --locked",
+  "bash scripts/rust-command.sh test -p longhorn-browser -p longhorn-tauri-windowing --locked",
+  "bash scripts/rust-command.sh test -p longhorn-tauri-agent-control --features agent-control --locked",
+  "bash scripts/rust-command.sh test -p longhorn-tauri-agent-control --features agent-control-evaluate --locked",
+  "bash scripts/rust-command.sh test -p longhorn-tauri-native-content-child-view -p longhorn-native-content-isolated-window -p longhorn-native-content-backing-surface --locked",
+]
 
 [tasks."check:prototypes"]
 admission = "heavy"

@@ -1,0 +1,1 @@
+Longhorn now has a checked Ubuntu 24.04 x86_64 build and test tier for its platform-sensitive crates, run by `effigy check:ubuntu` and a manual `ubuntu` CI job. It is a build and test claim only: packaged apps, GUI behaviour under X11 or Wayland, and Linux native content stay unclaimed. The platform-support statement in the contract index lists the crates and the limits.
