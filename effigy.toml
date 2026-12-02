@@ -25,18 +25,8 @@ include = ["config/release.toml"]
 # they run through the one switch point like every other Rust selector.
 "fmt:rust" = "bun scripts/fmt-rust.ts"
 "lint:rust" = "bash scripts/rust-command.sh clippy --workspace --all-targets --locked -- -D warnings"
-"lint:agent-tool-dispatch" = "bash scripts/rust-command.sh clippy -p longhorn-agent-tool-dispatch --all-targets --locked -- -D warnings"
-"lint:redact" = "bash scripts/rust-command.sh clippy -p longhorn-redact --all-targets --locked -- -D warnings"
-"lint:support-log" = "bash scripts/rust-command.sh clippy -p longhorn-support-log --all-targets --locked -- -D warnings"
-"lint:diagnostics" = "bash scripts/rust-command.sh clippy -p longhorn-diagnostics --all-targets --locked -- -D warnings"
 # Contract 028: real PTY lifecycle and process-group behavior.
 "lint:pty" = "bash scripts/rust-command.sh clippy -p longhorn-pty --all-targets --locked -- -D warnings"
-# Contract 029: part 5a's policy-hooked execution, status, preflight, sync,
-# branch switch, clone staging and attach, and part 5b's GitHub sign-in. The
-# fixture-server feature compiles the sign-in tests and their loopback server.
-"lint:git-workspace" = "bash scripts/rust-command.sh clippy -p longhorn-git-workspace --all-targets --locked --features longhorn-git-workspace/fixture-server -- -D warnings"
-# Contract 004's storage layout crate: identity, resolver, roots, locator.
-"lint:storage-layout" = "bash scripts/rust-command.sh clippy -p longhorn-storage-layout --all-targets --locked -- -D warnings"
 # Contract 027 and its shared archive path rule (contract 018 and 027). The
 # fixture-server feature compiles the part 4b release tests and their server.
 "lint:tool-provision" = "bash scripts/rust-command.sh clippy -p longhorn-tool-provision -p longhorn-archive-path --all-targets --locked --features longhorn-tool-provision/fixture-server -- -D warnings"
@@ -49,46 +39,19 @@ include = ["config/release.toml"]
 "test:rust" = "bash scripts/rust-command.sh test --workspace --locked"
 # Local QA: hosted runners do not install cargo-machete.
 "check:machete" = "bun scripts/check-rust-dependency-use.ts"
-# The agent-control test lane with the stdio carrier enabled (contract 022,
-# g02.044): the package's unit tests plus every integration target, including
-# the whole carrier end-to-end suite (HTTP parity, listen/resource
-# pass-through, exit codes, and the loopback-endpoint guard). The carrier
-# code and its suite compile only with the `client` feature, and no
-# default-feature selector runs them.
-"test:agent-control-carrier" = "bash scripts/rust-command.sh test -p longhorn-agent-control --features client --locked"
-# The human TOML domain lane (contract 004, phase 1): the `toml`-gated
-# integration suite. No default-feature selector compiles the feature, so
-# `test:rust` never sees these tests.
-"test:config-toml" = "bash scripts/rust-command.sh test -p longhorn-config --features toml --locked"
-"test:agent-tool-dispatch" = "bash scripts/rust-command.sh test -p longhorn-agent-tool-dispatch --locked"
-"test:redact" = "bash scripts/rust-command.sh test -p longhorn-redact --locked"
-"test:support-log" = "bash scripts/rust-command.sh test -p longhorn-support-log --locked"
-"test:diagnostics" = "bash scripts/rust-command.sh test -p longhorn-diagnostics --locked"
 "test:pty" = "bash scripts/rust-command.sh nextest run -p longhorn-pty --locked --config-file crates/longhorn-pty/nextest.toml --max-fail 1:immediate"
 # The sessions binary in its original libtest mode, the mode `test:rust` runs:
 # all 14 real-process session cases share one descriptor table and one PTY
 # pool in one process, which nextest's per-test process isolation cannot
 # reproduce.
 "test:pty-sessions" = "bash scripts/rust-command.sh test -p longhorn-pty --test sessions --locked"
-"test:storage-layout" = "bash scripts/rust-command.sh test -p longhorn-storage-layout --locked"
 # Contract 004's encrypted-backup envelope crate, post RUSTSEC-2026-0387:
 # `test:config-age:security` runs the crate's suites plus the retained
 # 0.4.3-lineage ciphertext cases in fixtures/config-age-compat.
 # `check:config-age:security` compiles the touched package all-targets and
 # proves public Git consumers resolve the repaired age line with no
 # vulnerable chain, because a root lock cannot fix downstream resolution.
-"test:config-age:security" = "bash scripts/rust-command.sh test -p longhorn-config-age --locked"
 "check:config-age:security" = "bun scripts/verify-config-age-security.ts"
-# Contract 017 bundled local child-view source (implemented, unreleased): the
-# typed source carrier's crate tests — validation, path/scheme refusal, and
-# the existing external-source policy and lifecycle regression.
-"test:native-content:local" = "bash scripts/rust-command.sh test -p longhorn-tauri-native-content-child-view --locked"
-# Real local Git only: the fixtures build their own bare remotes in temporary
-# folders, and the GitHub sign-in runs against a loopback fixture server with
-# an in-memory credential store. nextest's slow-test period, two-period
-# termination with a one-second forced-kill grace, and immediate stop after the
-# first failure keep a hung Git child from holding the run.
-"test:git-workspace" = "bash scripts/rust-command.sh nextest run -p longhorn-git-workspace --locked --features longhorn-git-workspace/fixture-server --config-file crates/longhorn-git-workspace/nextest.toml --max-fail 1:immediate"
 "test:tool-provision" = "bash scripts/rust-command.sh test -p longhorn-tool-provision -p longhorn-archive-path --locked --features longhorn-tool-provision/fixture-server"
 "docs:rust" = "RUSTDOCFLAGS=\"-D warnings\" bash scripts/rust-command.sh doc --workspace --no-deps --locked"
 "docs:agent-tool-dispatch" = "RUSTDOCFLAGS=\"-D warnings\" bash scripts/rust-command.sh doc -p longhorn-agent-tool-dispatch --no-deps --locked"
@@ -445,6 +408,86 @@ admission = "heavy"
 run = [
   "bun scripts/proof-artifacts.ts",
 ]
+
+# These Rust-only selectors run their Oxide build step on Barge when it has
+# capacity; Effigy keeps any other command steps on this machine.
+[tasks."lint:agent-tool-dispatch"]
+platform = "any"
+run = ["bash scripts/rust-command.sh clippy -p longhorn-agent-tool-dispatch --all-targets --locked -- -D warnings"]
+
+[tasks."lint:redact"]
+platform = "any"
+run = ["bash scripts/rust-command.sh clippy -p longhorn-redact --all-targets --locked -- -D warnings"]
+
+[tasks."lint:support-log"]
+platform = "any"
+run = ["bash scripts/rust-command.sh clippy -p longhorn-support-log --all-targets --locked -- -D warnings"]
+
+[tasks."lint:diagnostics"]
+platform = "any"
+run = ["bash scripts/rust-command.sh clippy -p longhorn-diagnostics --all-targets --locked -- -D warnings"]
+
+# Contract 029: part 5a's policy-hooked execution, status, preflight, sync,
+# branch switch, clone staging and attach, and part 5b's GitHub sign-in. The
+# fixture-server feature compiles the sign-in tests and their loopback server.
+[tasks."lint:git-workspace"]
+platform = "any"
+run = ["bash scripts/rust-command.sh clippy -p longhorn-git-workspace --all-targets --locked --features longhorn-git-workspace/fixture-server -- -D warnings"]
+
+# Contract 004's storage layout crate: identity, resolver, roots, locator.
+[tasks."lint:storage-layout"]
+platform = "any"
+run = ["bash scripts/rust-command.sh clippy -p longhorn-storage-layout --all-targets --locked -- -D warnings"]
+
+# The agent-control test lane with the stdio carrier enabled (contract 022,
+# g02.044): package unit tests and all integration targets, including carrier
+# end-to-end coverage. The tests compile only with the `client` feature.
+[tasks."test:agent-control-carrier"]
+platform = "any"
+run = ["bash scripts/rust-command.sh test -p longhorn-agent-control --features client --locked"]
+
+# The human TOML domain lane (contract 004, phase 1): the `toml`-gated
+# integration suite, which default-feature tests do not compile.
+[tasks."test:config-toml"]
+platform = "any"
+run = ["bash scripts/rust-command.sh test -p longhorn-config --features toml --locked"]
+
+[tasks."test:agent-tool-dispatch"]
+platform = "any"
+run = ["bash scripts/rust-command.sh test -p longhorn-agent-tool-dispatch --locked"]
+
+[tasks."test:redact"]
+platform = "any"
+run = ["bash scripts/rust-command.sh test -p longhorn-redact --locked"]
+
+[tasks."test:support-log"]
+platform = "any"
+run = ["bash scripts/rust-command.sh test -p longhorn-support-log --locked"]
+
+[tasks."test:diagnostics"]
+platform = "any"
+run = ["bash scripts/rust-command.sh test -p longhorn-diagnostics --locked"]
+
+[tasks."test:storage-layout"]
+platform = "any"
+run = ["bash scripts/rust-command.sh test -p longhorn-storage-layout --locked"]
+
+[tasks."test:config-age:security"]
+platform = "any"
+run = ["bash scripts/rust-command.sh test -p longhorn-config-age --locked"]
+
+# Contract 017 bundled local child-view source (implemented, unreleased): the
+# typed source carrier tests cover validation, refusal and lifecycle behavior.
+[tasks."test:native-content:local"]
+platform = "any"
+run = ["bash scripts/rust-command.sh test -p longhorn-tauri-native-content-child-view --locked"]
+
+# Real local Git fixtures build their own bare remotes, while GitHub sign-in
+# uses a loopback server and in-memory credential store. nextest's timeout and
+# first-failure settings keep a hung Git child from holding the run.
+[tasks."test:git-workspace"]
+platform = "any"
+run = ["bash scripts/rust-command.sh nextest run -p longhorn-git-workspace --locked --features longhorn-git-workspace/fixture-server --config-file crates/longhorn-git-workspace/nextest.toml --max-fail 1:immediate"]
 
 [tasks."check:prototypes"]
 admission = "heavy"
