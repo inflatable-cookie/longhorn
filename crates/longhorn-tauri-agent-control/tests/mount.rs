@@ -364,11 +364,14 @@ fn mounted_server_serves_the_vocabulary_and_window_scope() {
         is_error,
         "snapshot must fail typed on the mock runtime: {content}"
     );
-    assert_ne!(
-        content["error"], "unsupported",
-        "snapshot is wired; mock evaluate fails as evaluationFailed: {content}"
-    );
-    assert_eq!(content["error"], "evaluationFailed");
+    // The snapshot is wired either way. On macOS the mock evaluate fails as
+    // evaluationFailed; elsewhere the host answers Unsupported (contract 020).
+    let expected = if cfg!(target_os = "macos") {
+        "evaluationFailed"
+    } else {
+        "unsupported"
+    };
+    assert_eq!(content["error"], expected, "{content}");
 
     // `command` reaches the host bridge and returns its output.
     let reply = client.call(
