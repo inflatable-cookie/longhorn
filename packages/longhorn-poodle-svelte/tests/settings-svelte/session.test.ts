@@ -25,6 +25,57 @@ const intent = {
 };
 
 describe("SettingsSession", () => {
+  it("observes runtime, document, page, scope and guard changes synchronously", async () => {
+    const transport = new FakeSettingsTransport();
+    transport.registryValue = twoPageRegistry();
+    const session = new SettingsSession({
+      client: transport.client(),
+      nextRequestId: requestIds("observe"),
+      searchHostServices: { foldCase: (value) => value.toLowerCase() },
+    });
+    const seen: string[] = [];
+    const unobserve = session.observe(() =>
+      seen.push(
+        `${session.status.kind}:${session.route?.pageId}:${session.dirty}:${session.guard?.kind}:${session.scopeSnapshot("app:preferences")?.authority.scopeRevision}`,
+      ),
+    );
+    const start = session.start(() => renderer());
+    expect(seen.at(-1)).toContain("loading:");
+    await start;
+    expect(seen.some((value) => value.includes("app:audio"))).toBe(true);
+    const change = session.currentContext!.change("app:audio", intent);
+    expect(seen.at(-1)).toContain(":true:");
+    await change;
+    expect(session.requestClose()).toBe(false);
+    expect(seen.at(-1)).toContain(":close:");
+    await session.resolveGuard("stay");
+    expect(seen.at(-1)).toContain(":undefined:");
+    session.cancelCurrent();
+    expect(seen.at(-1)).toContain(":false:");
+    const reset = session.requestReset("app:audio", ["audio:output"]);
+    expect(session.resetRequest?.applyUnitId).toBe("app:audio");
+    expect(seen.at(-1)).toBeDefined();
+    await reset;
+    await session.resolveReset(false);
+    expect(session.resetRequest).toBeUndefined();
+    const previousRevision = transport.scopeValue.authority.scopeRevision;
+    const next = structuredClone(transport.scopeValue);
+    next.authority.scopeRevision += 1;
+    transport.emitScope(next);
+    await transport.settle(
+      () =>
+        session.scopeSnapshot("app:preferences")?.authority.scopeRevision === previousRevision + 1,
+    );
+    expect(seen.at(-1)).toContain(`:${previousRevision + 1}`);
+    const navigate = session.navigate({ pageId: "app:advanced" });
+    await navigate;
+    expect(seen.at(-1)).toContain("app:advanced");
+    const count = seen.length;
+    unobserve();
+    await session.stop();
+    expect(seen).toHaveLength(count);
+  });
+
   it("supersedes a start queued behind settings document teardown", async () => {
     const transport = new FakeSettingsTransport();
     const session = new SettingsSession({

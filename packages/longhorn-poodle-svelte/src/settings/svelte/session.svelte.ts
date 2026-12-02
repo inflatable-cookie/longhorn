@@ -44,6 +44,17 @@ export interface SettingsSessionOptions {
 }
 
 export class SettingsSession {
+  readonly #observers = new Set<() => void>();
+
+  observe(observer: () => void): () => void {
+    this.#observers.add(observer);
+    return () => this.#observers.delete(observer);
+  }
+
+  #notify(): void {
+    for (const observer of this.#observers) observer();
+  }
+
   readonly #options: SettingsSessionOptions;
   readonly #runtime: SettingsSessionRuntime;
   #guard = $state.raw<SettingsGuard | undefined>(undefined);
@@ -52,6 +63,7 @@ export class SettingsSession {
   constructor(options: SettingsSessionOptions) {
     this.#options = options;
     this.#runtime = new SettingsSessionRuntime({
+      onChange: () => this.#notify(),
       client: options.client,
       nextRequestId: options.nextRequestId,
       initialRoute: options.initialRoute,
@@ -173,8 +185,10 @@ export class SettingsSession {
   }
 
   async stop(): Promise<void> {
+    const changed = this.#guard !== undefined || this.#resetRequest !== undefined;
     this.#guard = undefined;
     this.#resetRequest = undefined;
+    if (changed) this.#notify();
     await this.#runtime.stop();
   }
 
@@ -188,6 +202,7 @@ export class SettingsSession {
     resolveSettingsDeepLink(this.#runtime.document.requiredRegistry(), route);
     if (!this.#canLeave()) {
       this.#guard = { kind: "navigate", route };
+      this.#notify();
       return false;
     }
     await this.#runtime.document.installRoute(route);
@@ -197,6 +212,7 @@ export class SettingsSession {
   requestClose(): boolean {
     if (!this.#canLeave()) {
       this.#guard = { kind: "close" };
+      this.#notify();
       return false;
     }
     this.#options.onClose?.();
@@ -211,10 +227,12 @@ export class SettingsSession {
     }
     if (resolution === "stay") {
       this.#guard = undefined;
+      this.#notify();
       return false;
     }
     if (page === undefined) {
       this.#guard = undefined;
+      this.#notify();
       return false;
     }
     if (page.busy) {
@@ -228,6 +246,7 @@ export class SettingsSession {
       page.cancel();
     }
     this.#guard = undefined;
+    this.#notify();
     if (guard.kind === "navigate") {
       await this.#runtime.document.installRoute(guard.route);
     } else {
@@ -259,6 +278,7 @@ export class SettingsSession {
     };
     if (page.features.confirmation) {
       this.#resetRequest = request;
+      this.#notify();
     } else {
       await this.#executeReset(request);
     }
@@ -267,6 +287,7 @@ export class SettingsSession {
   async resolveReset(confirmed: boolean): Promise<void> {
     const request = this.#resetRequest;
     this.#resetRequest = undefined;
+    if (request !== undefined) this.#notify();
     if (confirmed && request !== undefined) {
       await this.#executeReset(request);
     }

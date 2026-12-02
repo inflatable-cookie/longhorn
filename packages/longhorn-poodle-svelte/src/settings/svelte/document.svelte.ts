@@ -25,6 +25,7 @@ import { SettingsScopeState } from "./scope.svelte.ts";
 import type { SettingsPageRenderer, SettingsRendererResolver, SettingsRoute } from "./types.ts";
 
 export interface SettingsDocumentOptions {
+  readonly onChange: () => void;
   readonly client: SettingsClient;
   readonly nextRequestId: () => SettingsRequestId;
   readonly onScopeFailure: (error: unknown) => void;
@@ -108,9 +109,11 @@ export class SettingsSessionDocument {
     this.#registry = registry;
     this.#projection = projection;
     this.#renderers = renderers;
+    this.#options.onChange();
     const [firstPage] = projection.pages;
     if (firstPage === undefined) {
       this.#route = undefined;
+      this.#options.onChange();
       return "unsupported";
     }
     const route =
@@ -149,6 +152,7 @@ export class SettingsSessionDocument {
     if (focus) {
       this.#focusRevision += 1;
     }
+    this.#options.onChange();
   }
 
   async clearAuthority(): Promise<void> {
@@ -162,6 +166,7 @@ export class SettingsSessionDocument {
     this.#pages.clear();
     const scopes = [...this.#scopes.values()].flatMap((pageScopes) => [...pageScopes.values()]);
     this.#scopes.clear();
+    this.#options.onChange();
     throwTeardownFailures(await Promise.allSettled(scopes.map((scope) => scope.stop())));
   }
 
@@ -171,6 +176,7 @@ export class SettingsSessionDocument {
     this.#projection = undefined;
     this.#route = undefined;
     this.#renderers.clear();
+    this.#options.onChange();
     await cleanup;
   }
 
@@ -201,6 +207,9 @@ export class SettingsSessionDocument {
       pageId,
       scopeId,
       nextRequestId: this.#options.nextRequestId,
+      onChange: () => {
+        if (this.#route?.pageId === pageId) this.#options.onChange();
+      },
       onFailure: (failure) => this.#options.onScopeFailure(failure.error),
     });
     pageScopes.set(scopeId, state);
@@ -218,6 +227,9 @@ export class SettingsSessionDocument {
       scope: (unit) => this.#requiredScope(page.id, unit),
       nextRequestId: this.#options.nextRequestId,
       onError: this.#options.onMutationError,
+      onChange: () => {
+        if (this.#currentPageSession === session) this.#options.onChange();
+      },
     };
     const session = new SettingsPageSession(page, host);
     this.#pages.set(page.id, session);

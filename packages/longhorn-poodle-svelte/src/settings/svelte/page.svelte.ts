@@ -27,6 +27,7 @@ export interface SettingsPageSessionHost {
   scope(applyUnit: SettingsApplyUnitDefinition): SettingsScopeState;
   nextRequestId(): SettingsRequestId;
   onError(error: unknown): void;
+  onChange?(): void;
 }
 
 export class SettingsPageSession {
@@ -73,6 +74,8 @@ export class SettingsPageSession {
     });
     if (this.status(applyUnitId).kind !== "pending") {
       this.#setStatus(applyUnitId, { kind: "idle" });
+    } else {
+      this.#host.onChange?.();
     }
   }
 
@@ -111,6 +114,7 @@ export class SettingsPageSession {
       statuses.set(applyUnitId, { kind: "idle" });
     }
     this.#statuses = statuses;
+    this.#host.onChange?.();
   }
 
   async reset(
@@ -250,6 +254,7 @@ export class SettingsPageSession {
 
   #setStatus(applyUnitId: SettingsApplyUnitId, status: SettingsUnitStatus): void {
     this.#statuses = new Map(this.#statuses).set(applyUnitId, status);
+    this.#host.onChange?.();
   }
 
   #assertNotPending(applyUnitId: SettingsApplyUnitId): void {

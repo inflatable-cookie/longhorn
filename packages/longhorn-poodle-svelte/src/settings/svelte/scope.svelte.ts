@@ -19,6 +19,7 @@ export interface SettingsScopeStateOptions {
   readonly pageId: SettingsPageId;
   readonly scopeId: SettingsScopeId;
   readonly nextRequestId: () => SettingsRequestId;
+  readonly onChange?: () => void;
   readonly onFailure?: (failure: ConnectionFailure) => void;
 }
 
@@ -55,6 +56,7 @@ export class SettingsScopeState {
     }
     this.#snapshot = snapshot;
     this.#status = { kind: "ready" };
+    this.#options.onChange?.();
   }
 
   stop(): Promise<void> {

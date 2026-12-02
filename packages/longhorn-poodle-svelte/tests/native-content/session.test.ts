@@ -31,6 +31,40 @@ function session(
 }
 
 describe("NativeContentSession", () => {
+  it("observes local policy, viewport and connection state synchronously", async () => {
+    const client = new ScriptedClient();
+    const state = session(client, new ResizeObserverTrace());
+    const seen: string[] = [];
+    const unobserve = state.observe(() =>
+      seen.push(
+        `${state.status.kind}:${state.scale}:${state.visibility.state}:${state.focus}:${state.inputRouting}:${state.viewport?.size.width}:${state.snapshot?.cursor.attach_generation}`,
+      ),
+    );
+    state.setScale(3000);
+    expect(seen.at(-1)).toContain(":3000:");
+    state.setVisibilityPolicy({ state: "hidden", reason: "user" });
+    expect(seen.at(-1)).toContain(":hidden:");
+    state.setFocusIntent("request");
+    expect(seen.at(-1)).toContain(":request:");
+    state.setInputRouting("renderer_forwarded");
+    expect(seen.at(-1)).toContain(":renderer_forwarded:");
+    const unbind = state.bindViewport(viewportElement({ left: 0, top: 0, width: 123, height: 20 }));
+    expect(seen.at(-1)).toContain(":123:");
+    const start = state.start();
+    expect(seen.some((value) => value.startsWith("connecting:"))).toBe(true);
+    await start;
+    const connection = client.connections[0];
+    assert.ok(connection);
+    connection.advanceGeneration(99);
+    expect(seen.at(-1)).toContain(":99");
+    unbind();
+    expect(seen.at(-1)).toContain(":undefined:99");
+    const count = seen.length;
+    unobserve();
+    await state.stop();
+    expect(seen).toHaveLength(count);
+  });
+
   it("retries a rejected native-content start", async () => {
     const client = new ScriptedClient();
     const state = session(client, new ResizeObserverTrace());
