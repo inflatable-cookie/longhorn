@@ -7,7 +7,7 @@ the dependency line Longhorn 0.4.3 shipped and the 0.5.0 candidate
 stored-data compatibility evidence for the RUSTSEC-2026-0387 repair
 (crypto-bigint 0.5.5 via age 0.12.1's mandatory hpke → p256 → elliptic-curve
 path): `tests/age_envelope/compat.rs` proves this exact ciphertext still
-restores after the dependency line moves to age 0.11.5.
+restores with age 0.13 and its legacy feature.
 
 ## Files
 

@@ -42,6 +42,8 @@ fn recipient_envelope_interoperates_and_hides_the_complete_inner_archive() {
         archive.bytes()
     );
 
+    // Exercise interoperability with the existing X25519 backup format.
+    #[allow(deprecated)]
     let raw_recipient = age::x25519::Recipient::from_str(&recipient.as_string()).unwrap();
     let raw_ciphertext = age::encrypt(&raw_recipient, archive.bytes()).unwrap();
     let outcome = inspect_with_identities(

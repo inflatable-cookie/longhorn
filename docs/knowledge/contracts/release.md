@@ -151,6 +151,16 @@ need to resolve the patched version separately. When no safe version fits
 the manifest requirement, coordinate the requirement change and prove both
 fresh resolution and any affected compatibility fixtures.
 
+`longhorn-config-age` requires age 0.13 with `legacy` to retain X25519 backup
+compatibility. Consumers updating their Longhorn Git revision must update their
+own lock (`cargo update -p longhorn-config-age`); `--locked` cannot update it.
+The retained consumer-lock proof checks that route and a fresh Git consumer,
+not unrelated direct age dependencies or other consumers' complete graphs.
+The root lock selects crypto-bigint 0.7.11, curve25519-dalek 5.1.0,
+i18n-embed-fl 0.10.1 and proc-macro-error3 3.1.1. The advisory gate checks
+the whole workspace; basic-toml remains an accepted unmaintained build-time
+transitive dependency.
+
 The [changelog](../../../CHANGELOG.md) records per-release lock changes and
 publication evidence. Getting Started follows the latest version with a
 `Publication evidence` entry. A version heading added during preparation

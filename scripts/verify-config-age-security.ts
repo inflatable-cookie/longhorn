@@ -186,11 +186,15 @@ function assertUnlockedResolution(metadata: unknown, snapshot: Snapshot): void {
   for (const [name, version] of Object.entries(SELECTED_VERSIONS)) {
     const matches = packages.filter((pkg) => pkg.name === name);
     if (matches.length !== 1 || matches[0]?.version !== version) {
-      throw new Error(`${name} must resolve exactly ${version}: ${matches.map((pkg) => pkg.version).join(", ") || "absent"}`);
+      throw new Error(
+        `${name} must resolve exactly ${version}: ${matches.map((pkg) => pkg.version).join(", ") || "absent"}`,
+      );
     }
   }
   for (const obsolete of ["proc-macro-error", "proc-macro-error2"]) {
-    if (byName.has(obsolete)) throw new Error(`obsolete ${obsolete} still resolves`);
+    if (byName.has(obsolete)) {
+      throw new Error(`obsolete ${obsolete} still resolves`);
+    }
   }
 }
 
@@ -281,13 +285,23 @@ async function main(): Promise<void> {
 
       consumerUnlocked = await stageConsumer("unlocked", currentSnapshot);
       consumerStale = await stageConsumer("stale", currentSnapshot);
-      const retainedLock = await readFile(resolve(repositoryRoot, "fixtures/config-age-consumer/Cargo.lock"), "utf8");
-      await writeFile(join(consumerStale, "Cargo.lock"), retainedLock);
+      const retainedLock = await readFile(
+        resolve(repositoryRoot, "fixtures/config-age-consumer/Cargo.lock"),
+        "utf8",
+      );
+      await writeFile(
+        join(consumerStale, "Cargo.lock"),
+        retainedLock.replaceAll("file:///LONGHORN_OLD_SOURCE", `file://${currentSnapshot.root}`),
+      );
 
       const unlockedStaged = await stagedCargoRunner(consumerUnlocked, {
         target: buildScratch.root,
+        toolchain: MSRV,
       });
-      const staleStaged = await stagedCargoRunner(consumerStale, { target: buildScratch.root });
+      const staleStaged = await stagedCargoRunner(consumerStale, {
+        target: buildScratch.root,
+        toolchain: MSRV,
+      });
 
       // 1. Unlocked compatible resolution: the consumer's own fresh lockfile.
       run(
@@ -354,7 +368,11 @@ async function main(): Promise<void> {
         },
         resolution: {
           selectedVersions: SELECTED_VERSIONS,
-          advisoryEvidence: ["RUSTSEC-2026-0387: crypto-bigint 0.7.11", "RUSTSEC-2026-0620: curve25519-dalek 5.1.0", "RUSTSEC-2024-0370: proc-macro-error absent"],
+          advisoryEvidence: [
+            "RUSTSEC-2026-0387: crypto-bigint 0.7.11",
+            "RUSTSEC-2026-0620: curve25519-dalek 5.1.0",
+            "RUSTSEC-2024-0370: proc-macro-error absent",
+          ],
           gitSourceAtExactCommit: true,
           unlockedLockfileSha256: lockSha256,
         },
