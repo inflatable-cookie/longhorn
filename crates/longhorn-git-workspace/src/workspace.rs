@@ -260,7 +260,7 @@ impl Git<'_> {
     }
 
     /// Reads one folder as a Git worktree: its canonical root, current branch,
-    /// detached state, upstream, every observed branch and its status.
+    /// detached state, upstream and status.
     ///
     /// # Errors
     ///
@@ -276,14 +276,12 @@ impl Git<'_> {
         } else {
             self.upstream(&root)?
         };
-        let branches = self.branches(&root, &current_branch, detached)?;
         let status = self.status(&root)?;
         Ok(GitWorkspaceState {
             root,
             current_branch,
             detached,
             upstream,
-            branches,
             status,
         })
     }
@@ -298,20 +296,22 @@ impl Git<'_> {
     /// comparing.
     #[must_use]
     pub fn origin_url(&self, root: &Path) -> Option<String> {
-        let raw = self.origin_url_raw(root)?;
+        let raw = self.origin_url_raw(root).ok().flatten()?;
         Some(self.redacted_output(&raw, None))
     }
 
     /// The exact `origin` value. Internal: the credential decision and the
     /// attach comparison need the value Git reported, not a redacted form.
-    pub(crate) fn origin_url_raw(&self, root: &Path) -> Option<String> {
-        self.run_git(
+    pub(crate) fn origin_url_raw(&self, root: &Path) -> Result<Option<String>, GitFailure> {
+        if !self.origin_is_configured(root)? {
+            return Ok(None);
+        }
+        let url = self.run_git(
             root,
             &["remote", "get-url", "origin"],
             GitFailureCode::OriginUnavailable,
-        )
-        .ok()
-        .filter(|url| !url.is_empty())
+        )?;
+        Ok((!url.is_empty()).then_some(url))
     }
 
     /// A non-mutating write-capability probe with a fifteen-second Git budget.
@@ -336,7 +336,7 @@ impl Git<'_> {
         }
     }
 
-    /// Switches onto one branch already observed in `before`.
+    /// Reads the branch catalog and switches onto an observed branch.
     ///
     /// `reload` re-reads the same workspace through the caller's own admission
     /// path, so an application that admits its roots keeps owning that
@@ -353,7 +353,8 @@ impl Git<'_> {
         branch_id: &str,
         reload: impl Fn(&Path) -> Result<GitWorkspaceState, GitFailure>,
     ) -> Result<SwitchReading, GitFailure> {
-        let Some(branch) = before.branches.iter().find(|branch| branch.id == branch_id) else {
+        let branches = self.list_branches(&before)?;
+        let Some(branch) = branches.iter().find(|branch| branch.id == branch_id) else {
             return Err(GitFailure::BranchMissing {
                 code: GitFailureCode::BranchNotFound,
             });
@@ -457,12 +458,19 @@ impl Git<'_> {
             .filter(|value| !value.is_empty()))
     }
 
-    fn branches(
-        &self,
-        root: &Path,
-        current_branch: &str,
-        detached: bool,
-    ) -> Result<Vec<GitBranch>, GitFailure> {
+    /// Reads the complete branch catalog for an inspected worktree.
+    ///
+    /// Each Git output is limited to [`crate::MAX_CAPTURED_OUTPUT_BYTES`].
+    /// There is no partial result or continuation: overflow returns
+    /// [`GitFailureCode::OutputTooLarge`].
+    ///
+    /// # Errors
+    ///
+    /// Returns a discovery failure or output overflow when the catalog cannot be read.
+    pub fn list_branches(&self, state: &GitWorkspaceState) -> Result<Vec<GitBranch>, GitFailure> {
+        let root = &state.root;
+        let current_branch = &state.current_branch;
+        let detached = state.detached;
         let mut branches = Vec::new();
         let mut tracking_locals = HashMap::new();
         for row in lines(self.run_git(

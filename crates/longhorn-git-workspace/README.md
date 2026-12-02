@@ -14,7 +14,9 @@ One `Git` handle carries the caller's `GitPolicy` and the caller's
 - `status` reads staged, modified, untracked and conflicted counts and the
   ahead/behind distance, and computes cleanliness once.
 - `inspect_worktree` reads the canonical root, current branch, detached state,
-  upstream, every local and remote-tracking branch, and the status.
+  upstream and status, without enumerating branches.
+- `list_branches` reads a complete catalog with a 64 KiB bound per Git output;
+  overflow returns `git.output_too_large` without a partial catalog.
 - `origin_url` and `push_capability` read the remote and probe write access
   without changing either side.
 - `preflight_remote` classifies one remote refusal: a missing credential, a
@@ -22,11 +24,11 @@ One `Git` handle carries the caller's `GitPolicy` and the caller's
   anything else. Both remote probes have a fifteen-second Git budget.
 - `sync_workspace` is Legacy Sync: clean, upstream-only, fetch, compare,
   fast-forward only, push only when ahead.
-- `switch_branch` switches onto one branch already observed in a prior reading.
+- `switch_branch` reads the catalog and switches onto one observed branch.
   Tracked, staged or conflicted work blocks it; untracked content does not.
 - `read_attach` compares a folder against an expected branch and remote and
   returns ready, a switch offer, a dirty wrong branch, a wrong remote, or
-  not-a-repository. It never mutates the checkout.
+  not-a-repository, or a typed operational failure. It never mutates the checkout.
 - `clone_into` clones into the invocation's own empty staging folder, bounded
   by the caller's cancellation flag.
 - `run` executes one argument vector under a hard wall clock over Git
