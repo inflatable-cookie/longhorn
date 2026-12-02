@@ -23,7 +23,6 @@ ignore = [
   # the schemars chrono04 feature it enables. Accepted for 0.6.0 under
   # Tom's bounded dependency approval (2026-11-23).
   "RUSTSEC-2026-0543",
-
 ]
 
 [bans]

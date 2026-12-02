@@ -324,8 +324,8 @@ async function main(): Promise<void> {
       //    private final Cargo outputs on external build scratch.
       run(unlockedStaged(["cargo", "check", "--locked", "--quiet"]), consumerUnlocked);
 
-      // 3. Stale downstream lock: a consumer with a retained 0.11.5 lock cannot keep it under --locked
-      //    once it repoints at the repaired tree, and re-locking lands clean.
+      // 3. A retained 0.11.5 lock is refused under --locked after repointing
+      //    at the repaired tree; re-locking lands clean.
       const staleLock = await readFile(join(consumerStale, "Cargo.lock"), "utf8");
       if (!staleLock.includes(`name = "age"\nversion = "${VULNERABLE_AGE_VERSION}"`)) {
         throw new Error(
@@ -369,8 +369,8 @@ async function main(): Promise<void> {
         resolution: {
           selectedVersions: SELECTED_VERSIONS,
           advisoryEvidence: [
-            "RUSTSEC-2026-0387: crypto-bigint 0.7.11",
-            "RUSTSEC-2026-0620: curve25519-dalek 5.1.0",
+            `RUSTSEC-2026-0387: crypto-bigint ${SELECTED_VERSIONS["crypto-bigint"]}`,
+            `RUSTSEC-2026-0620: curve25519-dalek ${SELECTED_VERSIONS["curve25519-dalek"]}`,
             "RUSTSEC-2024-0370: proc-macro-error absent",
           ],
           gitSourceAtExactCommit: true,
