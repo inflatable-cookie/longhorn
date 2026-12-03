@@ -1,29 +1,7 @@
 import { cargoPackages } from "./cargo-metadata.ts";
-// Proves the repaired age dependency line (RUSTSEC-2026-0387 repair: age
-// 0.12.1 -> 0.11.5) survives public consumer resolution at the exact working
-// tree.
-//
-// The root Cargo.lock cannot fix downstream Git consumers: they resolve their
-// own graph against Longhorn's manifest requirements. This proof stages a
-// disposable Git-dependency consumer of `longhorn-config-age` (which drags
-// `longhorn-config` and `longhorn-core`) at the exact tree, then asserts:
-//
-// 1. unlocked compatible resolution — a fresh lockfile resolves age 0.11.5
-//    with age-core 0.11.x and none of the RUSTSEC-2026-0387 transitive chain
-//    (crypto-bigint, elliptic-curve, p256, hpke, ml-kem), and every Longhorn
-//    package carries a git source at the exact snapshot commit;
-// 2. the consumer compiles --locked against that resolution;
-// 3. stale downstream lock — a consumer whose lock resolved the vulnerable
-//    line against the pre-repair candidate cannot keep it under --locked
-//    after repointing at the repaired tree, and one re-lock lands on the
-//    repaired line with the chain gone. (A consumer may still pin its own
-//    separate age 0.12.x copy as a semver-incompatible duplicate for its own
-//    direct use; no manifest requirement can prevent that, and Longhorn's
-//    guarantee is about the resolution it participates in.)
-//
-// Final Cargo outputs for the compile, staged consumers, and dirty-tree
-// snapshots all live on external build scratch (via `taskScratch` and
-// `stagingDirectory`), never under the system temp root.
+// Checks fresh and retained-lock Git consumers at the exact working tree.
+// Selected versions are evidence for the named advisories; the whole-workspace
+// advisory gate remains `effigy check:advisories`.
 
 import { MSRV } from "./msrv.ts";
 import { runSync as run, sha256 } from "./proof-support.ts";
@@ -40,14 +18,17 @@ import {
   taskScratch,
 } from "./rust-command.ts";
 
-const REPAIR_AGE_VERSION = "0.11.5";
-const REPAIR_AGE_CORE_PREFIX = "0.11.";
-export const VULNERABLE_AGE_VERSION = "0.12.1";
-const VULNERABLE_CHAIN = ["crypto-bigint", "elliptic-curve", "hpke", "ml-kem", "p256"] as const;
+const SELECTED_VERSIONS = {
+  age: "0.13.0",
+  "age-core": "0.13.0",
+  "crypto-bigint": "0.7.11",
+  "curve25519-dalek": "5.1.0",
+  "x25519-dalek": "3.0.0",
+  "i18n-embed-fl": "0.10.1",
+  "proc-macro-error3": "3.1.1",
+} as const;
+export const VULNERABLE_AGE_VERSION = "0.11.5";
 const CONSUMED_CRATES = ["longhorn-config-age", "longhorn-config"] as const;
-// The pre-repair candidate whose resolution a real deployed consumer lock
-// would carry; the stale-lock probe starts there (task longhorn#086).
-const PREREPAIR_COMMIT = "1e1f570c88091b7a9196438bc05e140071babc33";
 
 const repositoryRoot = resolveRepository(import.meta.dir);
 
@@ -202,19 +183,17 @@ function assertUnlockedResolution(metadata: unknown, snapshot: Snapshot): void {
     }
   }
 
-  const age = byName.get("age");
-  if (age === undefined || age.version !== REPAIR_AGE_VERSION) {
-    throw new Error(`age did not resolve to ${REPAIR_AGE_VERSION}: ${age?.version ?? "absent"}`);
+  for (const [name, version] of Object.entries(SELECTED_VERSIONS)) {
+    const matches = packages.filter((pkg) => pkg.name === name);
+    if (matches.length !== 1 || matches[0]?.version !== version) {
+      throw new Error(
+        `${name} must resolve exactly ${version}: ${matches.map((pkg) => pkg.version).join(", ") || "absent"}`,
+      );
+    }
   }
-  const ageCore = byName.get("age-core");
-  if (ageCore === undefined || !ageCore.version.startsWith(REPAIR_AGE_CORE_PREFIX)) {
-    throw new Error(
-      `age-core did not resolve on the ${REPAIR_AGE_CORE_PREFIX}x line: ${ageCore?.version ?? "absent"}`,
-    );
-  }
-  for (const banned of VULNERABLE_CHAIN) {
-    if (byName.has(banned)) {
-      throw new Error(`the RUSTSEC-2026-0387 chain still resolves ${banned}`);
+  for (const obsolete of ["proc-macro-error", "proc-macro-error2"]) {
+    if (byName.has(obsolete)) {
+      throw new Error(`obsolete ${obsolete} still resolves`);
     }
   }
 }
@@ -238,9 +217,8 @@ export type SecurityReceipt = {
     readonly commit: string;
   };
   readonly resolution: {
-    readonly repairedAge: string;
-    readonly repairedAgeCorePrefix: string;
-    readonly vulnerableChainAbsent: ReadonlyArray<string>;
+    readonly selectedVersions: Readonly<Record<string, string>>;
+    readonly advisoryEvidence: ReadonlyArray<string>;
     readonly gitSourceAtExactCommit: boolean;
     readonly unlockedLockfileSha256: string;
   };
@@ -306,18 +284,24 @@ async function main(): Promise<void> {
       buildScratch = await taskScratch("config-age-security-consumer");
 
       consumerUnlocked = await stageConsumer("unlocked", currentSnapshot);
-      // The stale consumer starts on the pre-repair candidate, the commit whose
-      // resolution a real deployed lock would carry.
-      consumerStale = await stageConsumer("stale", {
-        root: repositoryRoot,
-        commit: PREREPAIR_COMMIT,
-        kind: "commit",
-      });
+      consumerStale = await stageConsumer("stale", currentSnapshot);
+      const retainedLock = await readFile(
+        resolve(repositoryRoot, "fixtures/config-age-consumer/Cargo.lock"),
+        "utf8",
+      );
+      await writeFile(
+        join(consumerStale, "Cargo.lock"),
+        retainedLock.replaceAll("file:///LONGHORN_OLD_SOURCE", `file://${currentSnapshot.root}`),
+      );
 
       const unlockedStaged = await stagedCargoRunner(consumerUnlocked, {
         target: buildScratch.root,
+        toolchain: MSRV,
       });
-      const staleStaged = await stagedCargoRunner(consumerStale, { target: buildScratch.root });
+      const staleStaged = await stagedCargoRunner(consumerStale, {
+        target: buildScratch.root,
+        toolchain: MSRV,
+      });
 
       // 1. Unlocked compatible resolution: the consumer's own fresh lockfile.
       run(
@@ -340,22 +324,14 @@ async function main(): Promise<void> {
       //    private final Cargo outputs on external build scratch.
       run(unlockedStaged(["cargo", "check", "--locked", "--quiet"]), consumerUnlocked);
 
-      // 3. Stale downstream lock: a consumer whose lock resolved the vulnerable
-      //    line against the pre-repair candidate cannot keep it under --locked
-      //    once it repoints at the repaired tree, and re-locking lands clean.
-      run(
-        rustExec(["cargo", "generate-lockfile"], {
-          manifestPath: join(consumerStale, "Cargo.toml"),
-        }),
-        consumerStale,
-      );
+      // 3. A retained 0.11.5 lock is refused under --locked after repointing
+      //    at the repaired tree; re-locking lands clean.
       const staleLock = await readFile(join(consumerStale, "Cargo.lock"), "utf8");
       if (!staleLock.includes(`name = "age"\nversion = "${VULNERABLE_AGE_VERSION}"`)) {
         throw new Error(
           `the stale lock did not pin age ${VULNERABLE_AGE_VERSION}; fixture scenario is broken`,
         );
       }
-      await writeFile(join(consumerStale, "Cargo.toml"), consumerManifest(currentSnapshot));
       const lockedRefusal = attempt(
         rustExec(["cargo", "check", "--locked", "--quiet"], {
           manifestPath: join(consumerStale, "Cargo.toml"),
@@ -391,9 +367,12 @@ async function main(): Promise<void> {
           commit: currentSnapshot.commit,
         },
         resolution: {
-          repairedAge: REPAIR_AGE_VERSION,
-          repairedAgeCorePrefix: REPAIR_AGE_CORE_PREFIX,
-          vulnerableChainAbsent: VULNERABLE_CHAIN,
+          selectedVersions: SELECTED_VERSIONS,
+          advisoryEvidence: [
+            `RUSTSEC-2026-0387: crypto-bigint ${SELECTED_VERSIONS["crypto-bigint"]}`,
+            `RUSTSEC-2026-0620: curve25519-dalek ${SELECTED_VERSIONS["curve25519-dalek"]}`,
+            "RUSTSEC-2024-0370: proc-macro-error absent",
+          ],
           gitSourceAtExactCommit: true,
           unlockedLockfileSha256: lockSha256,
         },

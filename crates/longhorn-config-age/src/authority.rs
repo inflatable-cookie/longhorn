@@ -3,9 +3,13 @@ use std::{error::Error, fmt, str::FromStr};
 use age::secrecy::SecretString;
 
 /// Validated public X25519 age recipient.
+// Existing X25519 backups and recipient strings require age's deprecated API.
+#[allow(deprecated)]
 #[derive(Clone, Eq, PartialEq)]
 pub struct AgeRecipient(pub(crate) age::x25519::Recipient);
 
+// Keep parsing classic X25519 recipients for compatibility with existing backups.
+#[allow(deprecated)]
 impl AgeRecipient {
     /// Parses a public age recipient without retaining the source string.
     pub fn parse(value: &str) -> Result<Self, AgeRecipientError> {
@@ -49,6 +53,8 @@ pub struct AgeIdentity(pub(crate) age::x25519::Identity);
 impl AgeIdentity {
     /// Generates a new X25519 identity from the operating-system RNG.
     #[must_use]
+    // Keep new identities classic X25519 by decision to preserve recipient compatibility.
+    #[allow(deprecated)]
     pub fn generate() -> Self {
         Self(age::x25519::Identity::generate())
     }

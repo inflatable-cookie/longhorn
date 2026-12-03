@@ -76,11 +76,11 @@ The rest are wired individually: `check:api-reference` runs
 each their own selector. `check:agent-control-skill` runs
 `verify-agent-control-skill.ts` (skill-vs-vocabulary drift, finder fixtures,
 install fixtures). `check:config-age:security` runs
-`verify-config-age-security.ts`: it compiles `longhorn-config-age`
-all-targets and stages disposable Git-dependency consumers at the exact tree
-to prove the repaired age line (RUSTSEC-2026-0387) is what public consumers
-resolve, that a stale consumer lock resolved on the old line is refused
-under `--locked`, and that one re-lock lands clean.
+`verify-config-age-security.ts`: it stages disposable Git-dependency consumers
+at the exact tree, checks selected dependency versions and compiles fresh and
+relocked consumers. A retained age 0.11.5 consumer lock is refused under
+`--locked`; updating the Longhorn dependency resolves the new line. The
+whole-workspace advisory gate is `effigy check:advisories`.
 `check:native-content:local` and
 `proof:native-content:local` run `verify-native-content-local.ts` (`--check-only`
 and plain): they stage the child-view crate with a product-free native

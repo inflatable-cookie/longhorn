@@ -101,6 +101,8 @@ fn wrong_key_tampering_truncation_and_future_format_have_distinct_states() {
 #[test]
 fn authenticated_non_archive_never_reaches_inner_trust() {
     let identity = AgeIdentity::generate();
+    // Exercise interoperability with the existing X25519 backup format.
+    #[allow(deprecated)]
     let raw_recipient =
         age::x25519::Recipient::from_str(&identity.recipient().as_string()).unwrap();
     let raw = age::encrypt(&raw_recipient, b"not a ZIP archive").unwrap();

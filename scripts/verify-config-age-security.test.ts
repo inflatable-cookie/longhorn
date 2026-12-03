@@ -89,9 +89,8 @@ describe("verify-config-age-security staged cleanup and receipt ordering", () =>
           outcome: "pass",
           sources: { repository: "/repo", snapshot: "commit", commit: "abc" },
           resolution: {
-            repairedAge: "0.11.5",
-            repairedAgeCorePrefix: "0.11.",
-            vulnerableChainAbsent: ["crypto-bigint"],
+            selectedVersions: { age: "0.13.0" },
+            advisoryEvidence: ["example"],
             gitSourceAtExactCommit: true,
             unlockedLockfileSha256: "deadbeef",
           },
