@@ -1,14 +1,17 @@
 name: CI
 
-# Manual, pull requests, and release tags only. Ordinary pushes to branches
-# deliberately do not trigger a run: local `effigy qa` covers day-to-day work,
-# and CI exists to prove a clean clone with no sibling checkouts, no [patch]
-# config, and no warm caches -- the environment consumers of a tag are in.
-# Manual dispatch only. Every job here runs on macOS, because `effigy qa`
-# builds longhorn-gpui-windowing and gpui pulls metal, and macOS bills at ten
-# times the Linux rate on a private repository. A pull_request trigger on that
-# footing exhausted the org's Actions allowance. Run `effigy qa` locally, and
+# Manual dispatch only. Ordinary pushes to branches deliberately do not trigger
+# a run: local `effigy qa` covers day-to-day work, and CI exists to prove a
+# clean clone with no sibling checkouts, no [patch] config, and no warm caches
+# -- the environment consumers of a tag are in. Run `effigy qa` locally, and
 # dispatch this before a tag.
+#
+# The macOS jobs run on macOS, because `effigy qa` builds longhorn-gpui-windowing
+# and gpui pulls metal, and macOS bills at ten times the Linux rate on a private
+# repository. A pull_request trigger on that footing exhausted the org's Actions
+# allowance. The `ubuntu` job is the checked Linux tier: Ubuntu 24.04 x86_64,
+# the named crates only. Its scope and limits are in the platform-support
+# statement in docs/knowledge/contracts/contract-index.md.
 on:
   workflow_dispatch:
 
@@ -130,10 +133,9 @@ jobs:
 
   external-source:
     name: External Git-source consumer
-    # macOS, like every other job: the probe crates pull the Tauri stack, which
-    # needs GTK/glib system packages on Linux that ubuntu-latest does not carry.
-    # Longhorn targets macOS and the local release gate runs there, so proving
-    # git-source consumption on Linux would be proving the wrong claim.
+    # Stays on macOS. The probe crates pull the Tauri stack, and the Linux tier
+    # (the `ubuntu` job) proves named crates only, not git-source consumption.
+    # The local release gate runs on macOS, so this job keeps that claim there.
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -149,3 +151,36 @@ jobs:
           version: '0.17.0'
       - name: Consumable as a git dependency
         run: effigy release:source-consumer
+
+  ubuntu:
+    # The Linux tier (docs/knowledge/contracts/contract-index.md#platform-support):
+    # named crates only. The job installs the Tauri Linux prerequisites, then runs
+    # the same selectors a local host runs through scripts/ubuntu-validate.sh.
+    name: Ubuntu 24.04 x86_64 build and test tier
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Read the pinned stable toolchain
+        id: stable
+        run: echo "channel=$(bash scripts/rust-toolchain-channel.sh)" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # master
+        with:
+          toolchain: ${{ steps.stable.outputs.channel }}
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@49a0bdc70d2e1b713ca9e2869b211fcce03d3c1c # v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: '1.4.5' # pinned: the version local qa runs
+      - uses: inflatable-cookie/setup-effigy@987fd556617ea2c3e0ab5cef6b47b250817f50c8 # v1
+        with:
+          version: '0.17.0'
+      # The package list is scripts/ubuntu-packages.txt, read here and by the
+      # local route, so the two cannot drift. GTK 3, WebKitGTK 4.1 and glib come
+      # with their -dev packages; the route checks each with pkg-config.
+      - name: Install the Tauri Linux prerequisites
+        run: |
+          sudo apt-get update
+          grep -v '^#' scripts/ubuntu-packages.txt | xargs sudo apt-get install -y --no-install-recommends
+      - name: Validate the Ubuntu tier and write its receipt
+        run: bash scripts/ubuntu-validate.sh

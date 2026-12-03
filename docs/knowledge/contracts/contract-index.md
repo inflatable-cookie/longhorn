@@ -2,7 +2,7 @@
 
 Status: active  
 Owner: Tom  
-Updated: 2026-10-22
+Updated: 2026-12-02
 
 ## Positioning
 
@@ -28,6 +28,52 @@ them.
   it, and that is not a gap.
 
 A claim proved on one backend does not close a host-tier contract.
+
+## Platform Support
+
+This section owns Longhorn's platform claims. Other documents link here rather
+than restate them.
+
+| Target | Tier | Checked by |
+| --- | --- | --- |
+| macOS | Release target: full `effigy qa`, release gates, packaged native proofs | local `effigy qa`; the macOS jobs in `ci.yml`; `release.yml` |
+| Ubuntu 24.04, `x86_64-unknown-linux-gnu` | Checked build and test tier for the named crates below | `effigy check:ubuntu`; the manual `ubuntu` job in `ci.yml`; `scripts/ubuntu-validate.sh` on a matching host |
+| Other Linux distributions, Linux `aarch64`, other Ubuntu releases | Unverified | nothing |
+| Windows | Not claimed; some crates carry Windows branches that no check runs | nothing |
+
+The Ubuntu tier compiles with `clippy -D warnings` and runs the tests of these
+crates: `longhorn-pty`; `longhorn-storage-layout` and `longhorn-tauri-config`
+(XDG and platform directory facts); `longhorn-config` (its config domains and
+the backup archive publication, with the `toml` lane, contract 004, including
+the Linux directory-sync and publication-commit paths); `longhorn-archive-path`,
+`longhorn-update-install` and `longhorn-tool-provision` (archive publication, and
+tool provision's refusal of a declared signature team, contract 027);
+`longhorn-git-workspace` (the exclusive rename, contract 029);
+`longhorn-agent-control` (the Unix stdio carrier, contract 022);
+`longhorn-browser` (the `xdg-open` launcher, contract 019);
+`longhorn-tauri-windowing` (the logical layout mapping, contract 009);
+`longhorn-tauri-agent-control` (the `agent-control` and
+`agent-control-evaluate` opt-ins, and the featureless library); and the Tauri
+child-view and native-content crates. The selectors are `lint:ubuntu` and
+`test:ubuntu` in `effigy.toml`. Each run writes a receipt with the runner OS,
+architecture, toolchain, pkg-config versions and time.
+
+The tier does not claim:
+
+- packaged or bundled applications, installers, or signed artifacts;
+- GUI behaviour under X11 or Wayland, including a running Tauri window;
+- Linux native content: contract 017 keeps the child view, isolated window and
+  backing surface unsupported or unproved on Linux;
+- agent-control capture and the semantic tools beyond the tests above, which
+  contract 022 proves on macOS only;
+- a Linux keychain backend: `longhorn-credential-keyring` depends on its
+  keyring store for macOS and Windows only;
+- signed tool verification, which fails closed on Linux (contract 027);
+- `effigy qa`, the release gates, the release-absence proofs, nextest isolation,
+  or git-source consumption on Linux.
+
+Tom approved the `ubuntu` job on 2026-12-02. Like the rest of `ci.yml`, it runs
+on manual dispatch only.
 
 ## Contract Register
 
