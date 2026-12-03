@@ -112,7 +112,9 @@ to start native dragging. Failure goes through an injected reporter.
   frame.
 
 Sessions that expose `observe()` notify synchronously after each exposed state
-change. The returned function removes the observer.
+change. Settings, Command and Native Content sessions include their local state
+and their underlying controller or connection changes. The returned function
+removes the observer.
 
 ## Compatibility
 

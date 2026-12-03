@@ -139,13 +139,16 @@ export function executedTasksAcrossJobs(workflow: string): Array<string> {
   return tasks;
 }
 
-// Task names of the `qa = [ ... ]` aggregate in effigy.toml, in order. Read as
-// TOML, so a one-line array and a multi-line one give the same answer. A bare
-// string entry is a shell line, not a task name, so it is not listed.
+// Task names of the `qa` aggregate in effigy.toml, in order. Read as TOML, so a
+// one-line array and a multi-line one give the same answer. The aggregate is
+// either a bare array or an inline table whose `run` is that array (the form
+// that carries group, description and visibility). A bare string entry is a
+// shell line, not a task name, so it is not listed.
 export function parseQaTasks(effigyToml: string): Array<string> {
   const parsed: unknown = Bun.TOML.parse(effigyToml);
   const tasks = isRecord(parsed) ? parsed["tasks"] : undefined;
-  const qa = isRecord(tasks) ? tasks["qa"] : undefined;
+  const entry = isRecord(tasks) ? tasks["qa"] : undefined;
+  const qa = isRecord(entry) && "run" in entry ? entry["run"] : entry;
   if (!Array.isArray(qa)) {
     throw new Error("effigy.toml has no qa aggregate");
   }

@@ -48,6 +48,19 @@ export interface NativeContentSessionOptions {
 
 /** One checked native-content connection and viewport policy per Svelte mount. */
 export class NativeContentSession {
+  readonly #observers = new Set<() => void>();
+
+  observe(observer: () => void): () => void {
+    this.#observers.add(observer);
+    return () => this.#observers.delete(observer);
+  }
+
+  #notify(): void {
+    for (const observer of this.#observers) {
+      observer();
+    }
+  }
+
   readonly #client: NativeContentSessionClient;
   readonly #resizeObserverFactory: NativeContentResizeObserverFactory;
   #status = $state.raw<NativeContentSessionStatus>({ kind: "idle" });
@@ -116,6 +129,7 @@ export class NativeContentSession {
       this.#disconnectObserver();
       this.#snapshot = undefined;
       this.#status = { kind: "idle" };
+      this.#notify();
 
       await Promise.resolve();
       const connection = this.#connection;
@@ -124,6 +138,7 @@ export class NativeContentSession {
         await connection?.dispose();
       } catch (error) {
         this.#status = { kind: "failed", error };
+        this.#notify();
         throw error;
       }
     });
@@ -146,6 +161,7 @@ export class NativeContentSession {
       this.#disconnectObserver();
       this.#viewportElement = undefined;
       this.#viewport = undefined;
+      this.#notify();
       this.#pumpRequested = false;
     };
   }
@@ -158,6 +174,7 @@ export class NativeContentSession {
     const viewport = measureViewport(element);
     if (!equalRect(viewport, this.#viewport)) {
       this.#viewport = viewport;
+      this.#notify();
       this.#requestPump();
     }
     return viewport;
@@ -169,6 +186,7 @@ export class NativeContentSession {
       return;
     }
     this.#scale = scale;
+    this.#notify();
     this.#requestPump();
   }
 
@@ -177,6 +195,7 @@ export class NativeContentSession {
       return;
     }
     this.#visibility = copyVisibility(visibility);
+    this.#notify();
     this.#requestPump();
   }
 
@@ -185,6 +204,7 @@ export class NativeContentSession {
       return;
     }
     this.#focus = focus;
+    this.#notify();
     this.#requestPump();
   }
 
@@ -193,6 +213,7 @@ export class NativeContentSession {
       return;
     }
     this.#inputRouting = inputRouting;
+    this.#notify();
     this.#requestPump();
   }
 
@@ -205,6 +226,7 @@ export class NativeContentSession {
   async #begin(lifecycle: number): Promise<void> {
     this.#active = true;
     this.#status = { kind: "connecting" };
+    this.#notify();
 
     try {
       if (this.#viewportElement !== undefined) {
@@ -229,6 +251,7 @@ export class NativeContentSession {
             earlyFailure = failure.error;
           } else if (this.#isCurrent(lifecycle, connection)) {
             this.#status = { kind: "failed", error: failure.error };
+            this.#notify();
           }
         },
       );
@@ -236,6 +259,7 @@ export class NativeContentSession {
       if (this.#isCurrent(lifecycle, connection)) {
         if (earlyFailure !== undefined) {
           this.#status = { kind: "failed", error: earlyFailure };
+          this.#notify();
         }
         if (earlySnapshot !== undefined) {
           this.#acceptSnapshot(earlySnapshot);
@@ -251,6 +275,7 @@ export class NativeContentSession {
         this.#active = false;
         this.#disconnectObserver();
         this.#status = { kind: "failed", error };
+        this.#notify();
         const connection = this.#connection;
         this.#connection = undefined;
         await connection?.dispose().catch(() => undefined);
@@ -273,6 +298,7 @@ export class NativeContentSession {
     if (this.#status.kind !== "updating") {
       this.#status = { kind: "ready" };
     }
+    this.#notify();
     this.#requestPump();
   }
 
@@ -291,6 +317,7 @@ export class NativeContentSession {
       if (this.#isCurrent(lifecycle, connection)) {
         this.#pumpRequested = false;
         this.#status = { kind: "failed", error };
+        this.#notify();
       }
     });
     this.#pumpTask = task;
@@ -321,11 +348,13 @@ export class NativeContentSession {
     const update = this.#desiredUpdate(snapshot, viewport);
     if (equalDesired(update, snapshot.desired)) {
       this.#status = { kind: "ready" };
+      this.#notify();
       return;
     }
 
     const generation = snapshot.cursor.attach_generation;
     this.#status = { kind: "updating" };
+    this.#notify();
     const result = await connection.updateDesired(update);
     if (!this.#isCurrent(lifecycle, connection)) {
       return;
@@ -338,6 +367,7 @@ export class NativeContentSession {
     }
     if (result.status === "rejected") {
       this.#status = { kind: "rejected", rejection: result.rejection };
+      this.#notify();
       return;
     }
 
@@ -371,6 +401,7 @@ export class NativeContentSession {
       } catch (error) {
         if (this.#active) {
           this.#status = { kind: "failed", error };
+          this.#notify();
         }
       }
     };

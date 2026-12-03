@@ -28,7 +28,8 @@ test("the doctor health list in AGENTS.md names every health task", async () => 
     readFile(join(repoRoot, "AGENTS.md"), "utf8"),
     readFile(join(repoRoot, "effigy.toml"), "utf8"),
   ]);
-  const healthBlock = /^health = \[([\s\S]*?)^\]/m.exec(effigy)?.[1];
+  // Bare array, or an inline table whose `run` is the array (carries metadata).
+  const healthBlock = /^health = (?:\{ run = )?\[([\s\S]*?)^\]/m.exec(effigy)?.[1];
   if (healthBlock === undefined) {
     throw new Error("effigy.toml has no health list");
   }

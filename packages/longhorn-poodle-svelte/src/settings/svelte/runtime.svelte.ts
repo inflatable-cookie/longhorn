@@ -13,6 +13,7 @@ import { SettingsSessionDocument } from "./document.svelte.ts";
 import type { SettingsRendererResolver, SettingsRoute, SettingsSessionStatus } from "./types.ts";
 
 export interface SettingsRuntimeOptions {
+  readonly onChange: () => void;
   readonly client: SettingsClient;
   readonly nextRequestId: () => SettingsRequestId;
   readonly initialRoute?: SettingsRoute | undefined;
@@ -34,6 +35,7 @@ export class SettingsSessionRuntime {
   constructor(options: SettingsRuntimeOptions) {
     this.#options = options;
     this.document = new SettingsSessionDocument({
+      onChange: options.onChange,
       client: options.client,
       nextRequestId: options.nextRequestId,
       onScopeFailure: (error) => this.#fail(error),
@@ -61,6 +63,7 @@ export class SettingsSessionRuntime {
       this.#installTask = undefined;
       this.#installTurn += 1;
       this.#status = { kind: "idle" };
+      this.#options.onChange();
       throwTeardownFailures(
         await Promise.allSettled([this.#disposeSubscription(priorFailure), this.document.stop()]),
       );
@@ -103,6 +106,7 @@ export class SettingsSessionRuntime {
 
   async #begin(generation: number): Promise<void> {
     this.#status = { kind: "loading" };
+    this.#options.onChange();
     try {
       const subscription = this.#options.client.connectRegistry(
         (registry) => {
@@ -190,6 +194,7 @@ export class SettingsSessionRuntime {
       return running;
     }
     this.#status = { kind: "reconnecting" };
+    this.#options.onChange();
     const generation = this.#lifecycle.generation;
     const turn = (this.#installTurn += 1);
     const completion = this.#drainInstalls(generation).finally(() => {
@@ -248,6 +253,7 @@ export class SettingsSessionRuntime {
             kind: "unsupported",
             reason: "settings registry has no admitted pages",
           };
+    this.#options.onChange();
   }
 
   #requiredResolver(): SettingsRendererResolver {
@@ -262,6 +268,7 @@ export class SettingsSessionRuntime {
       return;
     }
     this.#status = { kind: "failed", error };
+    this.#options.onChange();
     this.#options.onError(error);
   }
 }

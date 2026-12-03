@@ -35,6 +35,23 @@ export interface CapturedCommandChord {
 }
 
 export class CommandSession {
+  readonly #observers = new Set<() => void>();
+
+  observe(observer: () => void): () => void {
+    this.#observers.add(observer);
+    const unobserveController = this.#controller.observe(observer);
+    return () => {
+      this.#observers.delete(observer);
+      unobserveController();
+    };
+  }
+
+  #notify(): void {
+    for (const observer of this.#observers) {
+      observer();
+    }
+  }
+
   readonly #controller: CommandController;
   readonly #options: CommandSessionOptions;
   #revision = $state(0);
@@ -87,7 +104,7 @@ export class CommandSession {
   }
 
   set open(value: boolean) {
-    this.#open = value;
+    this.setOpen(value);
   }
 
   get query(): string {
@@ -127,19 +144,33 @@ export class CommandSession {
     }
     this.#removeObserver?.();
     this.#removeObserver = undefined;
+    const changed =
+      this.#captureBindingId !== undefined ||
+      this.#captured !== undefined ||
+      this.#open ||
+      this.#query !== "";
     this.#captureBindingId = undefined;
     this.#captured = undefined;
     this.#open = false;
     this.#query = "";
+    if (changed) {
+      this.#notify();
+    }
     await this.#controller.stop();
   }
 
   setOpen(open: boolean): void {
-    this.#open = open;
+    if (this.#open !== open) {
+      this.#open = open;
+      this.#notify();
+    }
   }
 
   async setQuery(query: string): Promise<void> {
-    this.#query = query;
+    if (this.#query !== query) {
+      this.#query = query;
+      this.#notify();
+    }
     await this.#controller.search(query);
   }
 
@@ -153,11 +184,16 @@ export class CommandSession {
   beginCapture(bindingId: string): void {
     this.#captureBindingId = bindingId;
     this.#captured = undefined;
+    this.#notify();
   }
 
   cancelCapture(): void {
+    if (this.#captureBindingId === undefined && this.#captured === undefined) {
+      return;
+    }
     this.#captureBindingId = undefined;
     this.#captured = undefined;
+    this.#notify();
   }
 
   stagePatch(patch: CommandKeymapPatch): void {
@@ -196,6 +232,7 @@ export class CommandSession {
         }
         this.#captured = { bindingId, chord, label };
         this.#captureBindingId = undefined;
+        this.#notify();
       },
     });
   }
