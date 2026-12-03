@@ -148,6 +148,15 @@ describe("parseQaTasks", () => {
     expect(parseQaTasks(toml)).toEqual(["fmt:rust", "lint:ts"]);
   });
 
+  test("a qa table carrying metadata is read through its run array", () => {
+    const toml = [
+      "[tasks]",
+      'qa = { run = [{ task = "fmt:rust" }, { task = "lint:ts" }], group = "Full QA", visibility = "public" }',
+      "",
+    ].join("\n");
+    expect(parseQaTasks(toml)).toEqual(["fmt:rust", "lint:ts"]);
+  });
+
   test("a qa array without a [tasks] table is refused", () => {
     expect(() => parseQaTasks('qa = [{ task = "fmt:rust" }]\n')).toThrow(/no qa aggregate/);
   });

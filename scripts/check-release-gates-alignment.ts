@@ -45,7 +45,9 @@ export function parseReleaseGates(toml: string): Array<GateLine> {
 export function parseReleaseGatesSelector(toml: string): Array<string> {
   const parsed: unknown = Bun.TOML.parse(toml);
   const tasks = isRecord(parsed) ? parsed["tasks"] : undefined;
-  const entries = isRecord(tasks) ? tasks["release:gates"] : undefined;
+  const entry = isRecord(tasks) ? tasks["release:gates"] : undefined;
+  // Bare array, or an inline table whose `run` is the array (carries metadata).
+  const entries = isRecord(entry) && "run" in entry ? entry["run"] : entry;
   if (!Array.isArray(entries)) {
     throw new Error('effigy.toml has no "release:gates" array');
   }

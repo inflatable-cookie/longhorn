@@ -96,6 +96,20 @@ describe("release:gates alignment", () => {
     expect(alignmentFailures(alignReleaseGates(releaseToml, alignedEffigy))).toEqual([]);
   });
 
+  test("reads a release:gates table carrying metadata through its run array", () => {
+    const effigy = `
+[tasks]
+"release:gates" = { run = [
+  "bun scripts/verify-private-candidate-docs.ts",
+  { task = "release:floor" },
+], group = "Release", visibility = "public" }
+`;
+    expect(parseReleaseGatesSelector(effigy)).toEqual([
+      "bun scripts/verify-private-candidate-docs.ts",
+      "effigy release:floor",
+    ]);
+  });
+
   test("fails on a dropped or reordered gate", () => {
     const subset = `
 [tasks]

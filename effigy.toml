@@ -10,7 +10,7 @@ include = ["config/release.toml"]
 [tasks]
 # Installs the locked TypeScript dependencies. `[bootstrap]` runs it as setup,
 # so it is a permanent route, not a diagnostic one.
-"bootstrap:deps" = "bun install --frozen-lockfile"
+"bootstrap:deps" = { run = "bun install --frozen-lockfile", group = "Setup", description = "Install the locked TypeScript dependencies with the frozen Bun lockfile", visibility = "public" }
 
 # Aggregates stay one task per job. Keep package-level variants only where
 # bounded QA groups need a maintained scope; do not mirror every package.
@@ -23,45 +23,45 @@ include = ["config/release.toml"]
 # while passing its own gate. The package list comes from `--no-deps`, which
 # is genuinely members-only. Both halves are non-building Cargo subcommands, so
 # they run through the one switch point like every other Rust selector.
-"fmt:rust" = "bun scripts/fmt-rust.ts"
-"lint:rust" = "bash scripts/rust-command.sh clippy --workspace --all-targets --locked -- -D warnings"
+"fmt:rust" = { run = "bun scripts/fmt-rust.ts", group = "Rust", description = "Check Rust formatting for the workspace and every prototype workspace", visibility = "public" }
+"lint:rust" = { run = "bash scripts/rust-command.sh clippy --workspace --all-targets --locked -- -D warnings", group = "Rust", description = "Clippy over the workspace with default features, warnings denied", visibility = "public" }
 # Contract 028: real PTY lifecycle and process-group behavior.
-"lint:pty" = "bash scripts/rust-command.sh clippy -p longhorn-pty --all-targets --locked -- -D warnings"
+"lint:pty" = { run = "bash scripts/rust-command.sh clippy -p longhorn-pty --all-targets --locked -- -D warnings", visibility = "internal" }
 # Contract 027 and its shared archive path rule (contract 018 and 027). The
 # fixture-server feature compiles the part 4b release tests and their server.
-"lint:tool-provision" = "bash scripts/rust-command.sh clippy -p longhorn-tool-provision -p longhorn-archive-path --all-targets --locked --features longhorn-tool-provision/fixture-server -- -D warnings"
+"lint:tool-provision" = { run = "bash scripts/rust-command.sh clippy -p longhorn-tool-provision -p longhorn-archive-path --all-targets --locked --features longhorn-tool-provision/fixture-server -- -D warnings", visibility = "internal" }
 # Second pass: default features leave bindings/supervision/operation and the
 # proof examples' surface-mode code uncompiled, so `lint:rust` cannot see them.
-"lint:rust:features" = "bash scripts/rust-command.sh clippy --workspace --all-targets --all-features --locked -- -D warnings"
+"lint:rust:features" = { run = "bash scripts/rust-command.sh clippy --workspace --all-targets --all-features --locked -- -D warnings", group = "Rust", description = "Clippy over the workspace with all features enabled, warnings denied", visibility = "public" }
 # Keep libtest's shared-process coverage (including the PTY sessions suite)
 # and Cargo's doctests in the same workspace run. Targeted nextest routes
 # provide process isolation and timeouts for PTY and Git workspace checks.
-"test:rust" = "bash scripts/rust-command.sh test --workspace --locked"
+"test:rust" = { run = "bash scripts/rust-command.sh test --workspace --locked", group = "Tests", description = "Cargo workspace unit, integration and doc tests in one shared process", visibility = "public" }
 # Local QA: hosted runners do not install cargo-machete.
-"check:machete" = "bun scripts/check-rust-dependency-use.ts"
-"test:pty" = "bash scripts/rust-command.sh nextest run -p longhorn-pty --locked --config-file crates/longhorn-pty/nextest.toml --max-fail 1:immediate"
+"check:machete" = { run = "bun scripts/check-rust-dependency-use.ts", group = "Dependencies", description = "Check that declared Rust dependencies are used (needs cargo-machete)", visibility = "public" }
+"test:pty" = { run = "bash scripts/rust-command.sh nextest run -p longhorn-pty --locked --config-file crates/longhorn-pty/nextest.toml --max-fail 1:immediate", visibility = "internal" }
 # The sessions binary in its original libtest mode, the mode `test:rust` runs:
 # all 14 real-process session cases share one descriptor table and one PTY
 # pool in one process, which nextest's per-test process isolation cannot
 # reproduce.
-"test:pty-sessions" = "bash scripts/rust-command.sh test -p longhorn-pty --test sessions --locked"
+"test:pty-sessions" = { run = "bash scripts/rust-command.sh test -p longhorn-pty --test sessions --locked", group = "Tests", description = "PTY session suite in libtest mode, sharing one descriptor table and PTY pool", visibility = "public" }
 # Contract 004's encrypted-backup envelope crate, post RUSTSEC-2026-0387:
 # `test:config-age:security` runs the crate's suites plus the retained
 # 0.4.3-lineage ciphertext cases in fixtures/config-age-compat.
 # `check:config-age:security` compiles the touched package all-targets and
 # proves public Git consumers resolve the repaired age line with no
 # vulnerable chain, because a root lock cannot fix downstream resolution.
-"check:config-age:security" = "bun scripts/verify-config-age-security.ts"
-"test:tool-provision" = "bash scripts/rust-command.sh test -p longhorn-tool-provision -p longhorn-archive-path --locked --features longhorn-tool-provision/fixture-server"
-"docs:rust" = "RUSTDOCFLAGS=\"-D warnings\" bash scripts/rust-command.sh doc --workspace --no-deps --locked"
-"docs:agent-tool-dispatch" = "RUSTDOCFLAGS=\"-D warnings\" bash scripts/rust-command.sh doc -p longhorn-agent-tool-dispatch --no-deps --locked"
-"docs:redact" = "RUSTDOCFLAGS=\"-D warnings\" bash scripts/rust-command.sh doc -p longhorn-redact --no-deps --locked"
-"docs:support-log" = "RUSTDOCFLAGS=\"-D warnings\" bash scripts/rust-command.sh doc -p longhorn-support-log --no-deps --locked"
-"docs:diagnostics" = "RUSTDOCFLAGS=\"-D warnings\" bash scripts/rust-command.sh doc -p longhorn-diagnostics --no-deps --locked"
-"docs:pty" = "RUSTDOCFLAGS=\"-D warnings\" bash scripts/rust-command.sh doc -p longhorn-pty --no-deps --locked"
-"docs:git-workspace" = "RUSTDOCFLAGS=\"-D warnings\" bash scripts/rust-command.sh doc -p longhorn-git-workspace --no-deps --locked --features longhorn-git-workspace/fixture-server"
-"docs:storage-layout" = "RUSTDOCFLAGS=\"-D warnings\" bash scripts/rust-command.sh doc -p longhorn-storage-layout --no-deps --locked"
-"docs:tool-provision" = "RUSTDOCFLAGS=\"-D warnings\" bash scripts/rust-command.sh doc -p longhorn-tool-provision -p longhorn-archive-path --no-deps --locked --features longhorn-tool-provision/fixture-server"
+"check:config-age:security" = { run = "bun scripts/verify-config-age-security.ts", group = "Rust crates", description = "Encrypted backup crate gate, including the repaired age dependency chain", visibility = "public" }
+"test:tool-provision" = { run = "bash scripts/rust-command.sh test -p longhorn-tool-provision -p longhorn-archive-path --locked --features longhorn-tool-provision/fixture-server", visibility = "internal" }
+"docs:rust" = { run = "RUSTDOCFLAGS=\"-D warnings\" bash scripts/rust-command.sh doc --workspace --no-deps --locked", visibility = "internal" }
+"docs:agent-tool-dispatch" = { run = "RUSTDOCFLAGS=\"-D warnings\" bash scripts/rust-command.sh doc -p longhorn-agent-tool-dispatch --no-deps --locked", visibility = "internal" }
+"docs:redact" = { run = "RUSTDOCFLAGS=\"-D warnings\" bash scripts/rust-command.sh doc -p longhorn-redact --no-deps --locked", visibility = "internal" }
+"docs:support-log" = { run = "RUSTDOCFLAGS=\"-D warnings\" bash scripts/rust-command.sh doc -p longhorn-support-log --no-deps --locked", visibility = "internal" }
+"docs:diagnostics" = { run = "RUSTDOCFLAGS=\"-D warnings\" bash scripts/rust-command.sh doc -p longhorn-diagnostics --no-deps --locked", visibility = "internal" }
+"docs:pty" = { run = "RUSTDOCFLAGS=\"-D warnings\" bash scripts/rust-command.sh doc -p longhorn-pty --no-deps --locked", visibility = "internal" }
+"docs:git-workspace" = { run = "RUSTDOCFLAGS=\"-D warnings\" bash scripts/rust-command.sh doc -p longhorn-git-workspace --no-deps --locked --features longhorn-git-workspace/fixture-server", visibility = "internal" }
+"docs:storage-layout" = { run = "RUSTDOCFLAGS=\"-D warnings\" bash scripts/rust-command.sh doc -p longhorn-storage-layout --no-deps --locked", visibility = "internal" }
+"docs:tool-provision" = { run = "RUSTDOCFLAGS=\"-D warnings\" bash scripts/rust-command.sh doc -p longhorn-tool-provision -p longhorn-archive-path --no-deps --locked --features longhorn-tool-provision/fixture-server", visibility = "internal" }
 
 # Prototypes are separate workspaces, so the Rust workspace selectors do not
 # touch them. Their host seam is checked by the prototype-dependencies QA
@@ -71,180 +71,180 @@ include = ["config/release.toml"]
 # Refresh excluded prototype locks after workspace graph or version changes;
 # sync admits Longhorn path additions/version rewrites only and leaves the
 # locked prototype check intact.
-"sync:prototype-locks" = "bun scripts/sync-prototype-locks.ts"
-"check:prototype-dependency-coverage" = "bun scripts/check-prototype-dependency-coverage.ts"
+"sync:prototype-locks" = { run = "bun scripts/sync-prototype-locks.ts", group = "Dependencies", description = "Refresh workspace-excluded prototype Cargo.lock files after graph or version changes", visibility = "public" }
+"check:prototype-dependency-coverage" = { run = "bun scripts/check-prototype-dependency-coverage.ts", group = "Dependencies", description = "Check that prototype workspace dependencies are covered by the host seam", visibility = "public" }
 # Coordinated version bump. Takes X.Y.Z after `--`. Does not tag or publish.
-"release:bump" = { rhai = "scripts/release-bump.rhai" }
-"check:release-gates" = "bun scripts/check-release-gates-alignment.ts"
+"release:bump" = { rhai = "scripts/release-bump.rhai", group = "Release", description = "Coordinated version bump; pass X.Y.Z after -- (does not tag or publish)", visibility = "public" }
+"check:release-gates" = { run = "bun scripts/check-release-gates-alignment.ts", visibility = "internal" }
 # Every scripts/**/*.test.ts on disk: the list is derived, so a new test file runs.
-"test:release-tooling" = "bun scripts/release-tooling-tests.ts"
+"test:release-tooling" = { run = "bun scripts/release-tooling-tests.ts", visibility = "internal" }
 
 # --- TypeScript and Svelte ----------------------------------------------
-"check:bun-deps" = "bun scripts/check-bun-deps.ts"
+"check:bun-deps" = { run = "bun scripts/check-bun-deps.ts", visibility = "internal" }
 # The hosted clients job's TypeScript subset against the qa family; see
 # scripts/check-ci-static-parity.ts. Closing the lint:ts, fmt:ts and check:knip
 # gap in ci.yml needs Tom's approval, so the gap is declared there.
-"check:ci-static-parity" = "bun scripts/check-ci-static-parity.ts"
-"check:ts" = [
+"check:ci-static-parity" = { run = "bun scripts/check-ci-static-parity.ts", visibility = "internal" }
+"check:ts" = { run = [
   { task = "check:bun-deps" },
   "sh -c 'for c in packages/longhorn/tsconfig.json packages/longhorn-tauri/tsconfig.json packages/longhorn-poodle-svelte/tsconfig.tsc.json tsconfig.json; do bun x tsc -p \"$c\" || result=1; done; exit \"${result:-0}\"'",
-]
+], group = "TypeScript", description = "Typecheck the packages, repository scripts and proof drivers", visibility = "public" }
 # Package selectors are the bounded building blocks. Keep check:ts as the
 # workspace aggregate used by qa.
-"check:ts:longhorn" = [
+"check:ts:longhorn" = { run = [
   { task = "check:bun-deps" },
   "bun x tsc -p packages/longhorn/tsconfig.json",
-]
-"check:ts:longhorn-tauri" = [
+], group = "TypeScript", description = "Typecheck the longhorn package", visibility = "public" }
+"check:ts:longhorn-tauri" = { run = [
   { task = "check:bun-deps" },
   "bun x tsc -p packages/longhorn-tauri/tsconfig.json",
-]
-"check:ts:longhorn-poodle-svelte" = [
+], group = "TypeScript", description = "Typecheck the longhorn-tauri package", visibility = "public" }
+"check:ts:longhorn-poodle-svelte" = { run = [
   { task = "check:bun-deps" },
   "bun x tsc -p packages/longhorn-poodle-svelte/tsconfig.tsc.json",
-]
-"check:svelte" = [
+], group = "TypeScript", description = "Typecheck the longhorn-poodle-svelte package", visibility = "public" }
+"check:svelte" = { run = [
   { task = "check:bun-deps" },
   "bun x svelte-check --fail-on-warnings --tsconfig packages/longhorn-poodle-svelte/tsconfig.json",
-]
-"lint:ts" = [
+], group = "TypeScript", description = "svelte-check for the Poodle Svelte adapter, warnings as errors", visibility = "public" }
+"lint:ts" = { run = [
   { task = "check:bun-deps" },
   "OXLINT_TSGOLINT_PATH=./node_modules/.bin/tsgolint bun x --bun oxlint --type-aware --deny-warnings packages scripts examples/agent-control-proof 'examples/bridge-topology-proof/*.ts' skills/agent-control/scripts oxlint.config.ts knip.ts",
-]
-"fmt:ts" = [
+], group = "TypeScript", description = "Type-aware oxlint over packages, scripts and proof drivers, warnings denied", visibility = "public" }
+"fmt:ts" = { run = [
   { task = "check:bun-deps" },
   "node node_modules/.bin/oxfmt --check 'packages/**/*.ts' 'scripts/**/*.ts' 'examples/agent-control-proof/*.ts' 'examples/bridge-topology-proof/*.ts' 'skills/agent-control/scripts/*.ts' oxlint.config.ts knip.ts svelte.config.mjs",
   # Keep Svelte separate so its measured coverage stays visible.
   "node node_modules/.bin/oxfmt --check 'packages/**/*.svelte'",
-]
-"check:knip" = [
+], group = "TypeScript", description = "Check Oxfmt formatting for TypeScript and Svelte sources", visibility = "public" }
+"check:knip" = { run = [
   { task = "check:bun-deps" },
   "bun x knip",
-]
+], group = "TypeScript", description = "Report unused files, exports and dependencies with knip", visibility = "public" }
 # The npm packages publish compiled output from `dist/`. Each package's
 # `prepack` builds it, so packing never needs this selector first. Workspace
 # checks resolve to source and need no build.
-"build:packages" = [
+"build:packages" = { run = [
   { task = "check:bun-deps" },
   "bun scripts/build-packages.ts",
-]
+], group = "Packages", description = "Build the npm packages into their dist output", visibility = "public" }
 # Deletes `dist/`, packs all three through `prepack`, and checks each tarball:
 # built output only, every export target present, no source file left unbuilt.
-"check:packages" = [
+"check:packages" = { run = [
   { task = "check:bun-deps" },
   "bun scripts/verify-package-contents.ts",
-]
+], visibility = "internal" }
 # Contract 017 bundled local child-view source: the staged disposable native
 # consumer compiles (fmt + check) without running the application. Heavy:
 # the staged tauri stack compiles cold in a private workspace.
 # `check:native-content:local`: heavy task table below.
-"test:ts" = "bash scripts/test-packages.sh"
+"test:ts" = { run = "bash scripts/test-packages.sh", group = "Tests", description = "Bun test suites for the TypeScript packages", visibility = "public" }
 # Narrow package tests reuse the existing Bun and Vitest runners. The
 # longhorn-poodle-svelte package is Vitest-owned; the other two use Bun test.
-"test:ts:longhorn" = "bash scripts/test-packages.sh longhorn"
-"test:ts:longhorn-tauri" = "bash scripts/test-packages.sh longhorn-tauri"
-"test:ts:longhorn-poodle-svelte" = "bun x vitest run --config packages/longhorn-poodle-svelte/vitest.config.ts"
-"test:vitest" = "sh -c 'for c in packages/*/vitest.config.ts; do bun x vitest run --config \"$c\" || exit 1; done'"
+"test:ts:longhorn" = { run = "bash scripts/test-packages.sh longhorn", group = "Tests", description = "Bun tests for the longhorn package", visibility = "public" }
+"test:ts:longhorn-tauri" = { run = "bash scripts/test-packages.sh longhorn-tauri", group = "Tests", description = "Bun tests for the longhorn-tauri package", visibility = "public" }
+"test:ts:longhorn-poodle-svelte" = { run = "bun x vitest run --config packages/longhorn-poodle-svelte/vitest.config.ts", group = "Tests", description = "Vitest suite for the longhorn-poodle-svelte adapter", visibility = "public" }
+"test:vitest" = { run = "sh -c 'for c in packages/*/vitest.config.ts; do bun x vitest run --config \"$c\" || exit 1; done'", group = "Tests", description = "Run every package Vitest config", visibility = "public" }
 
 # --- Generated protocol bindings ----------------------------------------
-"check:bindings" = "bash scripts/rust-command.sh run -q -p longhorn-bindings -- all check"
-"generate:bindings" = "bash scripts/rust-command.sh run -q -p longhorn-bindings -- all write"
-"check:api-reference" = "bun scripts/generate-api-reference.ts"
-"check:tauri-seam-strings" = "bun scripts/verify-tauri-seam-strings.ts"
-"check:consumer-isolation" = "bun scripts/verify-consumer-isolation.ts"
-"check:repo-containment" = "bun scripts/verify-repo-containment.ts"
+"check:bindings" = { run = "bash scripts/rust-command.sh run -q -p longhorn-bindings -- all check", group = "Generated", description = "Check that generated protocol bindings match the Rust contracts", visibility = "public" }
+"generate:bindings" = { run = "bash scripts/rust-command.sh run -q -p longhorn-bindings -- all write", group = "Generated", description = "Regenerate the generated protocol bindings from the Rust contracts", visibility = "public" }
+"check:api-reference" = { run = "bun scripts/generate-api-reference.ts", visibility = "internal" }
+"check:tauri-seam-strings" = { run = "bun scripts/verify-tauri-seam-strings.ts", visibility = "internal" }
+"check:consumer-isolation" = { run = "bun scripts/verify-consumer-isolation.ts", visibility = "internal" }
+"check:repo-containment" = { run = "bun scripts/verify-repo-containment.ts", visibility = "internal" }
 # g02.026 stage 1: report the machine's bun global-link state and fail when a
 # dependency resolves through a link that leaves the repository. A registered
 # link that nothing resolves through is reported, not failed -- poisoning
 # requires an active resolution.
-"check:bun-links" = "bun scripts/check-bun-links.ts"
-"check:runner-tools" = "bun scripts/check-runner-tools.ts"
+"check:bun-links" = { run = "bun scripts/check-bun-links.ts", group = "Dependencies", description = "Report Bun global-link state and fail when a dependency resolves outside the repository", visibility = "public" }
+"check:runner-tools" = { run = "bun scripts/check-runner-tools.ts", visibility = "internal" }
 # Attention markers: the retired [scan.attention_markers] scanner's rules, ported.
 # The critical tier (BUG, remove before release) fails the gate; the high and
 # warning tiers are reported. See scripts/check-markers.ts for scope, matching and
 # categories.
-"check:markers" = "bun scripts/check-markers.ts"
+"check:markers" = { run = "bun scripts/check-markers.ts", visibility = "internal" }
 # Generated-source detection: the retired [scan.generated_in_src] rules (generated
 # header, source maps, minified assets, generated file names, generated path
 # components) over the scanner's source roots, with generated output and the
 # bindings generator sources allowed. See scripts/check-generated-sources.ts.
-"check:generated-sources" = "bun scripts/check-generated-sources.ts"
+"check:generated-sources" = { run = "bun scripts/check-generated-sources.ts", visibility = "internal" }
 # The native Tauri injection bundle must remain generated from the TypeScript
 # entrypoint and shim. `--write` refreshes it after source edits.
-"check:agent-control-shim" = "bun scripts/agent-control-shim.ts"
-"generate:agent-control-shim" = "bun scripts/agent-control-shim.ts --write"
+"check:agent-control-shim" = { run = "bun scripts/agent-control-shim.ts", visibility = "internal" }
+"generate:agent-control-shim" = { run = "bun scripts/agent-control-shim.ts --write", group = "Generated", description = "Regenerate the native agent-control injection bundle", visibility = "public" }
 # Contract 022's release-absence claim, both directions: feature-off release
 # artifacts carry no control-surface code and no core-crate graph edge, with
 # the feature-on pass as the scan's own positive control. In `qa`, which the
 # release `workspace` gate runs — no separate release.gates line, per the
 # single-table rule in config/release.toml.
 # `check:agent-control-release-absence`: heavy task table below.
-"check:agent-tool-dispatch-release-absence" = "bun scripts/verify-agent-tool-dispatch-release-absence.ts"
-"check:agent-tool-dispatch" = [
+"check:agent-tool-dispatch-release-absence" = { run = "bun scripts/verify-agent-tool-dispatch-release-absence.ts", visibility = "internal" }
+"check:agent-tool-dispatch" = { run = [
   { task = "lint:agent-tool-dispatch" },
   { task = "test:agent-tool-dispatch" },
   { task = "docs:agent-tool-dispatch" },
   { task = "check:agent-tool-dispatch-release-absence" },
   { task = "check:api-reference" },
-]
+], group = "Rust crates", description = "Lint, test, docs and release-absence gate for the agent tool dispatch crate", visibility = "public" }
 # Contract 024's crate: the case table at fixtures/redact/cases.json runs
 # inside test:redact. check:api-reference keeps the generated crate row honest.
-"check:redact" = [
+"check:redact" = { run = [
   { task = "lint:redact" },
   { task = "test:redact" },
   { task = "docs:redact" },
   { task = "check:api-reference" },
-]
+], group = "Rust crates", description = "Lint, test, docs and API-reference gate for the text redaction crate", visibility = "public" }
 # Contract 025's crate. check:api-reference keeps the generated crate row
 # honest.
-"check:support-log" = [
+"check:support-log" = { run = [
   { task = "lint:support-log" },
   { task = "test:support-log" },
   { task = "docs:support-log" },
   { task = "check:api-reference" },
-]
+], group = "Rust crates", description = "Lint, test, docs and API-reference gate for the bounded support log crate", visibility = "public" }
 # Contract 026's crate. check:api-reference keeps the generated crate row
 # honest.
-"check:diagnostics" = [
+"check:diagnostics" = { run = [
   { task = "lint:diagnostics" },
   { task = "test:diagnostics" },
   { task = "docs:diagnostics" },
   { task = "check:api-reference" },
-]
-"check:pty" = [
+], group = "Rust crates", description = "Lint, test, docs and API-reference gate for the diagnostics crate", visibility = "public" }
+"check:pty" = { run = [
   { task = "lint:pty" },
   { task = "test:pty" },
   { task = "docs:pty" },
   { task = "check:api-reference" },
-]
+], group = "Rust crates", description = "Lint, nextest, docs and API-reference gate for the PTY crate", visibility = "public" }
 # Contract 029 part 5a's crate. check:api-reference keeps the generated crate
 # row honest.
-"check:git-workspace" = [
+"check:git-workspace" = { run = [
   { task = "lint:git-workspace" },
   { task = "test:git-workspace" },
   { task = "docs:git-workspace" },
   { task = "check:api-reference" },
-]
+], group = "Rust crates", description = "Lint, test, docs and API-reference gate for the git workspace crate", visibility = "public" }
 # Contract 004's storage layout crate. check:api-reference keeps the generated
 # crate row honest.
-"check:storage-layout" = [
+"check:storage-layout" = { run = [
   { task = "lint:storage-layout" },
   { task = "test:storage-layout" },
   { task = "docs:storage-layout" },
   { task = "check:api-reference" },
-]
-"check:tool-provision" = [
+], group = "Rust crates", description = "Lint, test, docs and API-reference gate for the storage layout crate", visibility = "public" }
+"check:tool-provision" = { run = [
   { task = "lint:tool-provision" },
   { task = "test:tool-provision" },
   { task = "docs:tool-provision" },
   { task = "check:api-reference" },
-]
-"proof:agent-tool-dispatch-source-consumer" = "bun scripts/verify-agent-tool-dispatch-source-consumer.ts"
+], group = "Rust crates", description = "Lint, test, docs and API-reference gate for the managed tool provisioning crates", visibility = "public" }
+"proof:agent-tool-dispatch-source-consumer" = { run = "bun scripts/verify-agent-tool-dispatch-source-consumer.ts", group = "Proofs", description = "Stage a neutral consumer of the agent tool dispatch source", visibility = "public" }
 # Card 236: lock the skill's tool table to CONTROL_TOOL_NAMES and the
 # workspace version; also runs finder and install fixtures (Cards 235-236).
-"check:agent-control-skill" = "bun scripts/verify-agent-control-skill.ts"
-"agent-control:install-skill" = { rhai = "scripts/install-agent-control-skill.rhai" }
-"generate:api-reference" = "bun scripts/generate-api-reference.ts --write"
+"check:agent-control-skill" = { run = "bun scripts/verify-agent-control-skill.ts", visibility = "internal" }
+"agent-control:install-skill" = { rhai = "scripts/install-agent-control-skill.rhai", group = "Agent control", description = "Install the agent-control skill", visibility = "public" }
+"generate:api-reference" = { run = "bun scripts/generate-api-reference.ts --write", group = "Generated", description = "Regenerate the generated API reference", visibility = "public" }
 
 # --- Artifact proofs ----------------------------------------------------
 # Each script builds isolated artifacts and asserts one composition claim.
@@ -258,15 +258,15 @@ include = ["config/release.toml"]
 # against a bare stage whose only Poodle source is the registry, proving the
 # published peer range resolves from npm.
 # `proof:artifacts`: heavy task table below ([tasks."proof:artifacts"]).
-"proof:pack-typecheck" = "bun scripts/verify-pack-typecheck.ts"
-"proof:guide-corpus" = "bun test scripts/verify-guide-corpus.test.ts && bun scripts/verify-guide-corpus.ts"
-"proof:poodle-preview" = "bun scripts/verify-poodle-preview.ts"
-"proof:documented-commands" = "bun scripts/verify-documented-commands.ts"
-"proof:bridge-topology-conformance" = "bun scripts/verify-bridge-topology-conformance.ts"
+"proof:pack-typecheck" = { run = "bun scripts/verify-pack-typecheck.ts", group = "Proofs", description = "Typecheck the packed adapter against the registry-published Poodle peer range", visibility = "public" }
+"proof:guide-corpus" = { run = "bun test scripts/verify-guide-corpus.test.ts && bun scripts/verify-guide-corpus.ts", group = "Docs", description = "Verify the guide corpus against its source and links", visibility = "public" }
+"proof:poodle-preview" = { run = "bun scripts/verify-poodle-preview.ts", group = "Proofs", description = "Verify the Poodle packages Longhorn mounts match the lockfile", visibility = "public" }
+"proof:documented-commands" = { run = "bun scripts/verify-documented-commands.ts", group = "Docs", description = "Verify that every effigy task named in example Markdown resolves", visibility = "public" }
+"proof:bridge-topology-conformance" = { run = "bun scripts/verify-bridge-topology-conformance.ts", group = "Proofs", description = "Verify bridge topology conformance for bridge sources", visibility = "public" }
 # The bridge artifact audit: packs the bridge crates and packages, then checks
 # the staged graphs and the neutrality scan. `proof:artifacts` runs it as a
 # member; the bridge-topology-conformance QA group runs it for bridge sources.
-"proof:bridge-topology-artifacts" = "bun scripts/verify-bridge-topology-artifacts.ts"
+"proof:bridge-topology-artifacts" = { run = "bun scripts/verify-bridge-topology-artifacts.ts", group = "Proofs", description = "Pack the bridge crates and packages and audit their staged graphs", visibility = "public" }
 # Contract 003 step 6 for contracts 024-029: a neutral consumer staged from
 # packaged crate sources into a disposable private workspace, asserting each
 # contract's behaviour, then a live tool install against the loopback fixture
@@ -276,7 +276,7 @@ include = ["config/release.toml"]
 # with a warm compiler cache), so it is neither a `qa` member nor a
 # `proof:artifacts` member. The staged set and the proof limits are recorded in
 # the `desktop-support-conformance` QA group.
-"proof:desktop-support-conformance" = "bun scripts/verify-desktop-support-conformance.ts"
+"proof:desktop-support-conformance" = { run = "bun scripts/verify-desktop-support-conformance.ts", group = "Proofs", description = "Desktop support second-consumer conformance (Unix hosts; cold builds are slow)", visibility = "public" }
 
 # Pre-release rehearsal of the six machine properties that made local qa green
 # while the first release.yml runs failed. Not part of qa — minutes, not seconds.
@@ -285,32 +285,32 @@ include = ["config/release.toml"]
 # --- Release ------------------------------------------------------------
 # The release dependency policy can be checked separately from the live
 # advisory database for targeted work.
-"check:rust-dependencies" = "bash scripts/rust-command.sh deny check bans licenses sources"
-"check:advisories" = "bash scripts/rust-command.sh deny check advisories"
+"check:rust-dependencies" = { run = "bash scripts/rust-command.sh deny check bans licenses sources", group = "Dependencies", description = "Check cargo-deny bans, licenses and sources against the release policy", visibility = "public" }
+"check:advisories" = { run = "bash scripts/rust-command.sh deny check advisories", group = "Dependencies", description = "Check cargo-deny advisories against the live advisory database", visibility = "public" }
 # `release:floor`: heavy task table below ([tasks."release:floor"]).
-"release:source-consumer" = "bash scripts/verify-source-consumer.sh"
+"release:source-consumer" = { run = "bash scripts/verify-source-consumer.sh", group = "Release", description = "Prove the release commit resolves as a git dependency with no path leakage", visibility = "public" }
 # `[release.gates]` minus `workspace`, declaration order. `check:release-gates`
 # fails if this list drifts. The runner still runs `effigy qa` separately.
-"release:gates" = [
+"release:gates" = { run = [
   "bun scripts/verify-private-candidate-docs.ts",
   "bash scripts/rust-command.sh deny check",
   { task = "docs:rust" },
   { task = "check:prototypes" },
   { task = "release:floor" },
   { task = "release:source-consumer" },
-]
+], group = "Release", description = "Release gates other than the full qa workspace gate", visibility = "public" }
 
 # --- Documentation ------------------------------------------------------
-"qa:docs:catalog-links" = "effigy docs check links"
+"qa:docs:catalog-links" = { run = "effigy docs check links", visibility = "internal" }
 # Effigy's release parser must accept CHANGELOG.md (the Release facts case); its
 # links must resolve. The script reads release status JSON, so the empty
 # [Unreleased] gap that exits nonzero still passes.
-"qa:docs:changelog" = "sh -c 'bun scripts/check-changelog.ts && exec effigy docs check links CHANGELOG.md'"
-"qa:docs:links" = "effigy docs check links README.md AGENTS.md docs/README.md docs/knowledge/README.md docs/knowledge/architecture/README.md docs/knowledge/contracts/README.md docs/guides/README.md docs/guides/getting-started.md docs/reference/README.md"
-"qa:docs:agent-defaults" = "effigy docs check forbidden AGENTS.md README.md docs/README.md --forbid '--repo .'"
+"qa:docs:changelog" = { run = "sh -c 'bun scripts/check-changelog.ts && exec effigy docs check links CHANGELOG.md'", visibility = "internal" }
+"qa:docs:links" = { run = "effigy docs check links README.md AGENTS.md docs/README.md docs/knowledge/README.md docs/knowledge/architecture/README.md docs/knowledge/contracts/README.md docs/guides/README.md docs/guides/getting-started.md docs/reference/README.md", visibility = "internal" }
+"qa:docs:agent-defaults" = { run = "effigy docs check forbidden AGENTS.md README.md docs/README.md --forbid '--repo .'", visibility = "internal" }
 # Backticked paths in the orientation files and every knowledge file must exist.
-"qa:docs:paths" = "sh -c 'exec effigy docs check paths README.md AGENTS.md scripts/README.md docs/README.md docs/knowledge/*.md docs/knowledge/architecture/*.md docs/knowledge/contracts/*.md'"
-"qa:docs" = [
+"qa:docs:paths" = { run = "sh -c 'exec effigy docs check paths README.md AGENTS.md scripts/README.md docs/README.md docs/knowledge/*.md docs/knowledge/architecture/*.md docs/knowledge/contracts/*.md'", visibility = "internal" }
+"qa:docs" = { run = [
   { task = "qa:docs:links" },
   { task = "qa:docs:agent-defaults" },
   { task = "qa:docs:paths" },
@@ -318,9 +318,9 @@ include = ["config/release.toml"]
   { task = "qa:docs:changelog" },
   { task = "held-surface" },
   { task = "host-protocol" },
-]
-"held-surface" = "bun scripts/verify-held-surface.ts"
-"host-protocol" = "bun scripts/verify-host-protocol.ts"
+], group = "Docs", description = "Documentation gate: links, agent defaults, backticked paths, catalog links, changelog, held surface, host protocol", visibility = "public" }
+"held-surface" = { run = "bun scripts/verify-held-surface.ts", group = "Docs", description = "Verify held and retained surface declarations against the register", visibility = "public" }
+"host-protocol" = { run = "bun scripts/verify-host-protocol.ts", group = "Docs", description = "Verify host protocol invoke arguments against the fixtures", visibility = "public" }
 
 # --- Aggregates ---------------------------------------------------------
 # Cheap orientation baseline for `effigy doctor`, which AGENTS.md names as a
@@ -336,19 +336,19 @@ include = ["config/release.toml"]
 # run 6, so having it fire early is worth more than having it fire late.
 # The floor stays where it earns its cost: a release gate. `check:markers` is
 # the critical-marker tier that the retired [scan.attention_markers] table ran.
-health = [
+health = { run = [
   { task = "fmt:rust" },
   { task = "check:runner-tools" },
   { task = "check:release-gates" },
   { task = "check:markers" },
   { task = "check:generated-sources" },
   { task = "check:agent-control-skill" },
-]
+], group = "Orientation", description = "Cheap coherence check: formatting, runner tools, release gates, markers, generated sources, agent-control skill", visibility = "public" }
 # The hosted clients job (ci.yml) runs check:ts, test:ts, test:vitest,
 # check:svelte and check:bindings. lint:ts, fmt:ts and check:knip run only in
 # this aggregate, and release.yml runs `effigy qa`. check:ci-static-parity fails
 # when the workflow and the TypeScript family of this list drift apart.
-qa = [
+qa = { run = [
   { task = "fmt:rust" },
   { task = "check:runner-tools" },
   { task = "check:release-gates" },
@@ -381,7 +381,7 @@ qa = [
   { task = "check:agent-control-skill" },
   { task = "proof:artifacts" },
   { task = "qa:docs" },
-]
+], group = "Full QA", description = "Full Rust and TypeScript gate: every member of the qa board, run in one pass", visibility = "public" }
 
 # --- Doctor scan calibration (Card 223) -----------------------------------
 # Doctor's built-in scans previously ran on stock defaults that were never
@@ -404,6 +404,9 @@ qa = [
 # workers run those as targeted checks.
 
 [tasks."proof:artifacts"]
+group = "Proofs"
+description = "Build isolated artifacts and assert each composition claim (heavy)"
+visibility = "public"
 admission = "heavy"
 run = [
   "bun scripts/proof-artifacts.ts",
@@ -412,18 +415,22 @@ run = [
 # These Rust-only selectors run their Oxide build step on Barge when it has
 # capacity; Effigy keeps any other command steps on this machine.
 [tasks."lint:agent-tool-dispatch"]
+visibility = "internal"
 platform = "any"
 run = ["bash scripts/rust-command.sh clippy -p longhorn-agent-tool-dispatch --all-targets --locked -- -D warnings"]
 
 [tasks."lint:redact"]
+visibility = "internal"
 platform = "any"
 run = ["bash scripts/rust-command.sh clippy -p longhorn-redact --all-targets --locked -- -D warnings"]
 
 [tasks."lint:support-log"]
+visibility = "internal"
 platform = "any"
 run = ["bash scripts/rust-command.sh clippy -p longhorn-support-log --all-targets --locked -- -D warnings"]
 
 [tasks."lint:diagnostics"]
+visibility = "internal"
 platform = "any"
 run = ["bash scripts/rust-command.sh clippy -p longhorn-diagnostics --all-targets --locked -- -D warnings"]
 
@@ -431,11 +438,13 @@ run = ["bash scripts/rust-command.sh clippy -p longhorn-diagnostics --all-target
 # branch switch, clone staging and attach, and part 5b's GitHub sign-in. The
 # fixture-server feature compiles the sign-in tests and their loopback server.
 [tasks."lint:git-workspace"]
+visibility = "internal"
 platform = "any"
 run = ["bash scripts/rust-command.sh clippy -p longhorn-git-workspace --all-targets --locked --features longhorn-git-workspace/fixture-server -- -D warnings"]
 
 # Contract 004's storage layout crate: identity, resolver, roots, locator.
 [tasks."lint:storage-layout"]
+visibility = "internal"
 platform = "any"
 run = ["bash scripts/rust-command.sh clippy -p longhorn-storage-layout --all-targets --locked -- -D warnings"]
 
@@ -443,42 +452,55 @@ run = ["bash scripts/rust-command.sh clippy -p longhorn-storage-layout --all-tar
 # g02.044): package unit tests and all integration targets, including carrier
 # end-to-end coverage. The tests compile only with the `client` feature.
 [tasks."test:agent-control-carrier"]
+visibility = "internal"
 platform = "any"
 run = ["bash scripts/rust-command.sh test -p longhorn-agent-control --features client --locked"]
 
 # The human TOML domain lane (contract 004, phase 1): the `toml`-gated
 # integration suite, which default-feature tests do not compile.
 [tasks."test:config-toml"]
+visibility = "internal"
 platform = "any"
 run = ["bash scripts/rust-command.sh test -p longhorn-config --features toml --locked"]
 
 [tasks."test:agent-tool-dispatch"]
+visibility = "internal"
 platform = "any"
 run = ["bash scripts/rust-command.sh test -p longhorn-agent-tool-dispatch --locked"]
 
 [tasks."test:redact"]
+visibility = "internal"
 platform = "any"
 run = ["bash scripts/rust-command.sh test -p longhorn-redact --locked"]
 
 [tasks."test:support-log"]
+visibility = "internal"
 platform = "any"
 run = ["bash scripts/rust-command.sh test -p longhorn-support-log --locked"]
 
 [tasks."test:diagnostics"]
+visibility = "internal"
 platform = "any"
 run = ["bash scripts/rust-command.sh test -p longhorn-diagnostics --locked"]
 
 [tasks."test:storage-layout"]
+visibility = "internal"
 platform = "any"
 run = ["bash scripts/rust-command.sh test -p longhorn-storage-layout --locked"]
 
 [tasks."test:config-age:security"]
+group = "Tests"
+description = "Encrypted backup crate suites plus retained 0.4.3 ciphertext compatibility cases"
+visibility = "public"
 platform = "any"
 run = ["bash scripts/rust-command.sh test -p longhorn-config-age --locked"]
 
 # Contract 017 bundled local child-view source (implemented, unreleased): the
 # typed source carrier tests cover validation, refusal and lifecycle behavior.
 [tasks."test:native-content:local"]
+group = "Tests"
+description = "Native content child-view carrier tests"
+visibility = "public"
 platform = "any"
 run = ["bash scripts/rust-command.sh test -p longhorn-tauri-native-content-child-view --locked"]
 
@@ -486,24 +508,33 @@ run = ["bash scripts/rust-command.sh test -p longhorn-tauri-native-content-child
 # uses a loopback server and in-memory credential store. nextest's timeout and
 # first-failure settings keep a hung Git child from holding the run.
 [tasks."test:git-workspace"]
+visibility = "internal"
 platform = "any"
 run = ["bash scripts/rust-command.sh nextest run -p longhorn-git-workspace --locked --features longhorn-git-workspace/fixture-server --config-file crates/longhorn-git-workspace/nextest.toml --max-fail 1:immediate"]
 
 [tasks."check:prototypes"]
+visibility = "internal"
 admission = "heavy"
 run = ["sh -c 'rust_runner=\"$PWD/scripts/rust-command.sh\"; for d in prototypes/*/; do (cd \"$d\" && bash \"$rust_runner\" clippy --all-targets --locked -- -D warnings) || exit 1; done'"]
 
 [tasks."ci:rehearse"]
+group = "Release"
+description = "Rehearse the hosted runner clean-machine properties before a release (heavy)"
+visibility = "public"
 admission = "heavy"
 run = ["bash scripts/ci-rehearse.sh"]
 
 [tasks."check:agent-control-release-absence"]
+visibility = "internal"
 # A release-profile build of the agent-control crates (about 260 s). Heavy so
 # a standalone or group run queues host-wide; inside `qa` it shares qa's lease.
 admission = "heavy"
 run = ["bun scripts/verify-agent-control-release-absence.ts"]
 
 [tasks."check:native-content:local"]
+group = "Proofs"
+description = "Compile the native content local consumer without running it (heavy)"
+visibility = "public"
 # Contract 017 bundled local child-view source: the staged disposable native
 # consumer workspace compiles cold (tauri stack, minutes) without running
 # the application.
@@ -511,10 +542,16 @@ admission = "heavy"
 run = ["bun scripts/verify-native-content-local.ts --check-only"]
 
 [tasks."release:floor"]
+group = "Release"
+description = "MSRV floor: Clippy and the full test suite on the declared toolchain (heavy)"
+visibility = "public"
 admission = "heavy"
 run = ["bash scripts/check-release-floor.sh"]
 
 [tasks."proof:native-content:local"]
+group = "Proofs"
+description = "Run the native content local consumer in a real macOS WKWebView (heavy)"
+visibility = "public"
 # Contract 017 bundled local child-view source: a real macOS WKWebView run of
 # the staged disposable native consumer. The staged tauri stack compiles cold
 # in the private workspace, then a real window attaches one bundled local
