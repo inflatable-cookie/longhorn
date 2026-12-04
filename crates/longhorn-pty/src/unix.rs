@@ -724,14 +724,23 @@ mod tests {
 
     #[test]
     fn complete_write_succeeds_when_the_child_exits() {
-        let (session, _events) = PtySession::open(CommandSpec {
+        let (session, events) = PtySession::open(CommandSpec {
             program: "/bin/sh".into(),
-            arguments: vec!["-c".into(), "IFS= read -r line".into()],
+            arguments: vec![
+                "-c".into(),
+                "stty -echo && printf R && IFS= read -r line && test \"$line\" = complete".into(),
+            ],
             environment: Default::default(),
             working_directory: "/".into(),
             size: crate::api::DEFAULT_SIZE,
         })
         .expect("the shell starts and waits for input");
+        // Synchronize with the fixture's terminal setup before delivering input.
+        assert_eq!(
+            events.recv_timeout(Duration::from_secs(5)),
+            Ok(PtyEvent::Output(b"R".to_vec())),
+            "the shell signals readiness before reading"
+        );
         let child = process_lock(&session.inner.shared).process_group;
 
         let result = write_with(&session, b"complete\n", |master, input| {
@@ -753,6 +762,11 @@ mod tests {
         assert_eq!(result, Ok(()), "the completed write succeeds");
         assert_eq!(session.write(b"late"), Err(Failure::Ended));
         assert_eq!(session.write(b""), Err(Failure::Ended));
+        assert_eq!(
+            events.recv_timeout(Duration::from_secs(5)),
+            Ok(PtyEvent::Exit(ExitResult::Code(0))),
+            "the shell read the expected input"
+        );
     }
 
     #[test]
