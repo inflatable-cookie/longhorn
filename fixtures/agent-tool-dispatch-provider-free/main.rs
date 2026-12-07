@@ -8,16 +8,17 @@ use swallowtail_host_local::{
     LocalHostServices, LocalProcessHost, LocalProcessLimits, OperationBridgeCleanupCause,
 };
 use swallowtail_runtime::{
-    AdmissionPhase, BoxFuture, CleanupOutcome, RegisteredToolCall, RegisteredToolCallId,
-    RegisteredToolCallRequest, RegisteredToolCancellation, RegisteredToolDispatchContext,
-    RegisteredToolDispatcher, RegisteredToolExecutionDisposition, RegisteredToolFailure,
-    RegisteredToolFailureKind, RegisteredToolOutcome, RegisteredToolPayload, RegisteredToolResult,
-    RuntimeFailure,
+    AdmissionPhase, BoxFuture, CleanupOutcome, Deadline, MonotonicInstant,
+    RegisteredToolBridgeLease, RegisteredToolCall, RegisteredToolCallId, RegisteredToolCallRequest,
+    RegisteredToolCancellation, RegisteredToolDispatchContext, RegisteredToolDispatcher,
+    RegisteredToolExecutionDisposition, RegisteredToolFailure, RegisteredToolFailureKind,
+    RegisteredToolOutcome, RegisteredToolPayload, RegisteredToolResult, RuntimeFailure,
+    TimeService,
 };
 use swallowtail_testkit::{
     FIXTURE_CLEANUP_BUDGET, FIXTURE_NATIVE_TOOL, FakeClock, RegisteredToolHarness,
-    conformance_deadline, conformance_host_id, conformance_turn, drive_fixture, fixture_media_type,
-    fixture_payload, fixture_tool_id, poll_fixture_once,
+    conformance_host_id, conformance_turn, drive_fixture, fixture_media_type, fixture_payload,
+    fixture_tool_id, poll_fixture_once,
 };
 
 struct BridgeCancellation(RegisteredToolCancellation);
@@ -95,18 +96,22 @@ impl longhorn::RecordingCallback for CallbackPort {
 
 type LonghornDispatcher = longhorn::RecordingDispatcher<CallbackPort>;
 
+const FIXTURE_CALL_DURATION: Duration = Duration::from_secs(5);
+
 struct SwallowtailAdapter {
     inner: Mutex<Option<Arc<LonghornDispatcher>>>,
     registration: longhorn::RegisteredCapability,
+    clock: Arc<FakeClock>,
     callbacks: Arc<CallbackState>,
     dispatches: AtomicUsize,
 }
 
 impl SwallowtailAdapter {
-    fn new() -> Self {
+    fn new(clock: Arc<FakeClock>) -> Self {
         Self {
             inner: Mutex::new(None),
             registration: longhorn_registration(),
+            clock,
             callbacks: Arc::new(CallbackState::default()),
             dispatches: AtomicUsize::new(0),
         }
@@ -145,7 +150,7 @@ impl RegisteredToolDispatcher for SwallowtailAdapter {
     ) -> BoxFuture<'_, Result<RegisteredToolOutcome, RuntimeFailure>> {
         self.dispatches.fetch_add(1, Ordering::SeqCst);
         let dispatcher = self.inner();
-        let invocation = normalize_call(&call, self.registration.clone());
+        let invocation = normalize_call(&call, self.registration.clone(), self.clock.now());
         let cancellation = longhorn::Cancellation::new(Arc::new(BridgeCancellation(
             context.cancellation().clone(),
         )));
@@ -249,6 +254,7 @@ fn execution_disposition(kind: longhorn::DispatchErrorKind) -> RegisteredToolExe
 fn normalize_call(
     call: &RegisteredToolCall,
     registration: longhorn::RegisteredCapability,
+    now: MonotonicInstant,
 ) -> longhorn::DispatchInvocation {
     let admission = call.binding().admission();
     let binding = longhorn::TrustedBinding::new(
@@ -261,12 +267,22 @@ fn normalize_call(
         admission.attempt().as_host_value(),
     )
     .expect("Swallowtail admitted a valid binding");
+    let remaining_ticks = call
+        .deadline()
+        .instant()
+        .ticks()
+        .saturating_sub(now.ticks());
+    let deadline = if remaining_ticks == 0 {
+        longhorn::DispatchDeadline::expired()
+    } else {
+        longhorn::DispatchDeadline::active(Duration::from_nanos(remaining_ticks))
+    };
     longhorn::DispatchInvocation::new(
         call.call_id().as_str(),
         registration,
         binding,
         longhorn::BindingStatus::Current,
-        longhorn::DispatchDeadline::active(Duration::from_nanos(call.deadline().instant().ticks())),
+        deadline,
         call.arguments().expose_for_execution().to_vec(),
     )
     .expect("Swallowtail admitted a valid call")
@@ -314,48 +330,56 @@ fn longhorn_binding(operation_generation: u64) -> longhorn::TrustedBinding {
     .expect("fixture binding is valid")
 }
 
-fn compose(adapter: Arc<SwallowtailAdapter>) -> LocalHostServices {
+fn compose(adapter: Arc<SwallowtailAdapter>, clock: Arc<FakeClock>) -> LocalHostServices {
     LocalProcessHost::builder(LocalProcessLimits::default())
         .with_registered_tool_dispatcher(adapter)
         .with_registered_tool_cleanup_budget(FIXTURE_CLEANUP_BUDGET)
-        .with_registered_tool_clock(Arc::new(FakeClock::default()))
+        .with_registered_tool_clock(clock)
         .build_services(conformance_host_id())
 }
 
-fn request(call_id: &str, tool: &str) -> RegisteredToolCallRequest {
+fn fixture_deadline(clock: &FakeClock) -> Deadline {
+    Deadline::at(clock.now().saturating_add_duration(FIXTURE_CALL_DURATION))
+}
+
+fn open_lease(
+    harness: &RegisteredToolHarness,
+    turn: &str,
+    clock: &FakeClock,
+) -> RegisteredToolBridgeLease {
+    let prepared = harness
+        .preparation
+        .prepare(
+            &harness.hosts,
+            swallowtail_testkit::conformance_instance(),
+            swallowtail_testkit::conformance_scope(),
+            conformance_turn(turn),
+            fixture_deadline(clock),
+        )
+        .expect("mounted preparation is ready");
+    assert!(prepared.readiness().is_ready());
+    drive_fixture(prepared.open()).expect("open succeeds on a prepared binding")
+}
+
+fn request(call_id: &str, tool: &str, clock: &FakeClock) -> RegisteredToolCallRequest {
     RegisteredToolCallRequest::new(
         RegisteredToolCallId::new(call_id).expect("fixture call id"),
         fixture_tool_id(tool),
         fixture_payload(8, 1024),
-        conformance_deadline(),
+        fixture_deadline(clock),
     )
 }
 
 fn successful_and_refused_calls() {
-    let adapter = Arc::new(SwallowtailAdapter::new());
-    let services = compose(Arc::clone(&adapter));
-    let harness = RegisteredToolHarness::with_clock(
-        services.services().clone(),
-        Arc::new(FakeClock::default()),
-    );
-    assert!(
-        harness
-            .preparation
-            .prepare(
-                &harness.hosts,
-                swallowtail_testkit::conformance_instance(),
-                swallowtail_testkit::conformance_scope(),
-                conformance_turn("turn-success"),
-                conformance_deadline(),
-            )
-            .expect("mounted preparation is ready")
-            .readiness()
-            .is_ready()
-    );
-    let lease = harness.open("turn-success");
+    let clock = Arc::new(FakeClock::at(10_000));
+    let adapter = Arc::new(SwallowtailAdapter::new(Arc::clone(&clock)));
+    let services = compose(Arc::clone(&adapter), Arc::clone(&clock));
+    let harness =
+        RegisteredToolHarness::with_clock(services.services().clone(), Arc::clone(&clock));
+    let lease = open_lease(&harness, "turn-success", &clock);
     adapter.bind(longhorn_binding(lease.generation().get()));
 
-    let unknown = drive_fixture(lease.call(request("call-unknown", "missing")))
+    let unknown = drive_fixture(lease.call(request("call-unknown", "missing", &clock)))
         .expect_err("unknown tool must fail before dispatch");
     assert_eq!(
         unknown.diagnostic().code(),
@@ -363,10 +387,10 @@ fn successful_and_refused_calls() {
     );
     assert_eq!(adapter.dispatches.load(Ordering::SeqCst), 0);
 
-    let outcome = drive_fixture(lease.call(request("call-success", FIXTURE_NATIVE_TOOL)))
+    let outcome = drive_fixture(lease.call(request("call-success", FIXTURE_NATIVE_TOOL, &clock)))
         .expect("valid call settles");
     assert!(outcome.result().is_some());
-    let duplicate = drive_fixture(lease.call(request("call-success", FIXTURE_NATIVE_TOOL)))
+    let duplicate = drive_fixture(lease.call(request("call-success", FIXTURE_NATIVE_TOOL, &clock)))
         .expect_err("duplicate call must fail before dispatch");
     assert_eq!(
         duplicate.diagnostic().code(),
@@ -393,19 +417,18 @@ fn successful_and_refused_calls() {
 }
 
 fn revoked_call_never_reaches_adapter() {
-    let adapter = Arc::new(SwallowtailAdapter::new());
-    let services = compose(Arc::clone(&adapter));
-    let harness = RegisteredToolHarness::with_clock(
-        services.services().clone(),
-        Arc::new(FakeClock::default()),
-    );
-    let lease = harness.open("turn-revoked");
+    let clock = Arc::new(FakeClock::at(10_000));
+    let adapter = Arc::new(SwallowtailAdapter::new(Arc::clone(&clock)));
+    let services = compose(Arc::clone(&adapter), Arc::clone(&clock));
+    let harness =
+        RegisteredToolHarness::with_clock(services.services().clone(), Arc::clone(&clock));
+    let lease = open_lease(&harness, "turn-revoked", &clock);
     adapter.bind(longhorn_binding(lease.generation().get()));
     harness
         .admission
         .revoke_from(AdmissionPhase::BeforeDispatch);
 
-    let error = drive_fixture(lease.call(request("call-revoked", FIXTURE_NATIVE_TOOL)))
+    let error = drive_fixture(lease.call(request("call-revoked", FIXTURE_NATIVE_TOOL, &clock)))
         .expect_err("revoked binding must fail before dispatch");
     assert_eq!(
         error.diagnostic().code(),
@@ -416,15 +439,14 @@ fn revoked_call_never_reaches_adapter() {
 }
 
 fn cancelled_call_is_terminal_once() {
-    let adapter = Arc::new(SwallowtailAdapter::new());
-    let services = compose(Arc::clone(&adapter));
-    let harness = RegisteredToolHarness::with_clock(
-        services.services().clone(),
-        Arc::new(FakeClock::default()),
-    );
-    let lease = harness.open("turn-cancel");
+    let clock = Arc::new(FakeClock::at(10_000));
+    let adapter = Arc::new(SwallowtailAdapter::new(Arc::clone(&clock)));
+    let services = compose(Arc::clone(&adapter), Arc::clone(&clock));
+    let harness =
+        RegisteredToolHarness::with_clock(services.services().clone(), Arc::clone(&clock));
+    let lease = open_lease(&harness, "turn-cancel", &clock);
     adapter.bind(longhorn_binding(lease.generation().get()));
-    let mut pending = lease.call(request("call-cancel", FIXTURE_NATIVE_TOOL));
+    let mut pending = lease.call(request("call-cancel", FIXTURE_NATIVE_TOOL, &clock));
     assert!(matches!(poll_fixture_once(&mut pending), Poll::Pending));
     let cancellation = adapter
         .callbacks
